@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "366869210180",
+    "project_id": "komplek-perumahan",
+    "storage_bucket": "komplek-perumahan.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:366869210180:android:6373213c04c159dbecc811",
+        "android_client_info": {
+          "package_name": "com.app.perumahan"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBMz8pnZFP0cFvZtmy4k1Idk6NFO3GYh20"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

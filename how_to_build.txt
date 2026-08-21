@@ -1,0 +1,6 @@
+
+./build_dev.bat
+
+./build_qa.bat
+
+./build_prod.bat
