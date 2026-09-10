@@ -50,19 +50,20 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyBMz8pnZFP0cFvZtmy4k1Idk6NFO3GYh20',
-    appId: '1:366869210180:android:6373213c04c159dbecc811',
-    messagingSenderId: '366869210180',
-    projectId: 'komplek-perumahan',
-    storageBucket: 'komplek-perumahan.firebasestorage.app',
+    apiKey: 'AIzaSyDjFIeOcgd2itO47eP3tdS9BUwMLEePaFc',
+    appId: '1:597205816212:android:f4724386c60ae2aa977581',
+    messagingSenderId: '597205816212',
+    projectId: 'perumahan-36f82',
+    storageBucket: 'perumahan-36f82.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyCXUkVrPEhtePfwyzZTDnKkjNPozEA1g7E',
-    appId: '1:366869210180:ios:7e2faf3886984e3eecc811',
-    messagingSenderId: '366869210180',
-    projectId: 'komplek-perumahan',
-    storageBucket: 'komplek-perumahan.firebasestorage.app',
+    apiKey: 'AIzaSyAOmTwk4wR8dcuzaCEcTICqGNqU4tDf3qU',
+    appId: '1:597205816212:ios:f23f5a9d0586d534977581',
+    messagingSenderId: '597205816212',
+    projectId: 'perumahan-36f82',
+    storageBucket: 'perumahan-36f82.firebasestorage.app',
     iosBundleId: 'com.perumahan.perumahan',
   );
+
 }

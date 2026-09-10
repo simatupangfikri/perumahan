@@ -1,14 +1,9 @@
-import 'dart:developer';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:perumahan/app/constant/color_const.dart';
-import 'package:perumahan/app/data/local_storage.dart';
-import 'package:perumahan/app/models/login_model.dart';
 import 'package:perumahan/app/routes/app_pages.dart';
 import 'package:perumahan/app/services/login_service.dart';
 import 'package:perumahan/widgets/custom_loading_pop_up.dart';
-import 'package:perumahan/widgets/custom_toast.dart';
 
 class LoginController extends GetxController {
   static const String tag = "LOGIN_CONTROLLER";

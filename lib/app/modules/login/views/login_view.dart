@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/svg.dart';
 
@@ -94,10 +93,10 @@ class LoginView extends GetView<LoginController> {
             ),
           ),
           SizedBox(height: 20),
-          Text(
-            "Version ${dotenv.env['VERSION']}",
-            textAlign: TextAlign.center,
-          ),
+          // Text(
+          //   "Version ${dotenv.env['VERSION']}",
+          //   textAlign: TextAlign.center,
+          // ),
         ],
       ),
     );
