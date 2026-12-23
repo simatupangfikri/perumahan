@@ -26,7 +26,9 @@ class HomeController extends GetxController {
       if (changes.affects('reports')) {
         Get.find<LaporanController>().invalidate();
       }
-      if (changes.affects('cameras')) Get.find<CctvController>().reload();
+      if (changes.affects('cameras') || changes.affects('access')) {
+        Get.find<CctvController>().reload();
+      }
     });
   }
 

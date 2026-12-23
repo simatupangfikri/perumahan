@@ -12,7 +12,12 @@ import 'remote_section.dart';
 const _documents = MethodChannel('perumahan/documents');
 
 class TransferPicker extends StatefulWidget {
-  const TransferPicker({super.key, required this.update});
+  const TransferPicker({
+    super.key,
+    required this.update,
+    this.label = 'bukti transfer',
+  });
+  final String label;
   final void Function(String?) update;
   @override
   State<TransferPicker> createState() => _TransferPickerState();
@@ -52,11 +57,13 @@ class _TransferPickerState extends State<TransferPicker> {
           onPressed: busy ? null : pick,
           icon: const Icon(Icons.attach_file),
           label: Text(
-            proof == null ? 'Lampirkan bukti transfer' : 'Ganti bukti transfer',
+            proof == null
+                ? 'Lampirkan ${widget.label}'
+                : 'Ganti ${widget.label}',
           ),
         ),
         const Text(
-          'Opsional · JPG atau PNG hingga 2 MB. Tutupi data yang tidak perlu.',
+          'Opsional · JPG atau PNG hingga 2 MB dan 8 megapiksel. Tutupi data yang tidak perlu.',
         ),
         if (error != null)
           Text(

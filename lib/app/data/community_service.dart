@@ -6,26 +6,34 @@ import 'resident_service.dart';
 extension CommunityService on ResidentService {
   Future<List<RowData>> bulletins(String estate, String kind) =>
       client.rows('${estatePath(estate)}/bulletins?kind=${segment(kind)}');
-  Future<List<RowData>> visits(Estate estate) =>
-      client.rows('${estatePath(estate.id)}/visits');
   Future<bool> addVisit(String id, String estate, List<String> fields) =>
       sync.outbox.send(estate, 'visits', {
         'id': id,
         'guest_name': fields[0],
         'purpose': fields[1],
-        'visit_date': fields[2]
+        'visit_date': fields[2],
+        if (fields.length > 3 && fields[3].isNotEmpty) 'plate': fields[3],
+        if (fields.length > 4 && fields[4].isNotEmpty)
+          'vehicle_type': fields[4],
       });
-  Future<void> markArrived(String estate, String id) async {
-    await client.request(
-        'PUT', '${estatePath(estate)}/visits/${segment(id)}/arrival', {});
-  }
-
   Future<List<RowData>> dues(String estate) =>
       client.rows('${estatePath(estate)}/dues');
   Future<void> confirmDue(String estate, String due, String reference,
       {String? proof}) async {
     await client.post('${estatePath(estate)}/dues/${segment(due)}/confirmation',
         {'reference': reference, if (proof != null) 'proof': proof});
+  }
+
+  Future<List<RowData>> facilities(String estate) =>
+      client.rows('${estatePath(estate)}/facilities');
+  Future<List<RowData>> reservations(String estate) =>
+      client.rows('${estatePath(estate)}/reservations');
+  Future<void> reviewReservation(
+      String estate, String id, String status, String reason) async {
+    await client.request(
+        'PUT',
+        '${estatePath(estate)}/management/reservations/${segment(id)}',
+        {'status': status, 'reason': reason});
   }
 
   Future<List<RowData>> slots(String estate) =>
@@ -54,11 +62,19 @@ extension CommunityService on ResidentService {
         'body': body
       });
 
+  Future<List<RowData>> priorities(String estate) =>
+      client.rows('${estatePath(estate)}/priorities');
+
+  Future<void> readOne(String estate, int id) async {
+    await client.request('PUT', '${estatePath(estate)}/notifications/read',
+        {'id': id});
+  }
+
   Future<List<RowData>> notifications(String estate) async {
     final data = await client.get('${estatePath(estate)}/notifications');
     return [
       for (final row in data['items'])
-        {...row, 'unread': row['id'] > data['read_through']}
+        {...row, 'unread': row['read'] != true && row['id'] > data['read_through']}
     ];
   }
 

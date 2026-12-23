@@ -65,12 +65,14 @@ class ResidentService {
           required String category,
           required String title,
           required String location,
+          String? photo,
           required String description}) =>
       sync.outbox.send(estate, 'reports', {
         'id': id,
         'category': category,
         'title': title,
         'location': location,
+        if (photo != null) 'photo': photo,
         'description': description
       });
   Future<List<RowData>> cameras(String estate) =>

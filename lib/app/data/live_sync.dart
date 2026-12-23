@@ -21,12 +21,19 @@ class Changes {
         (e) =>
             (estate == null || e['estate_id'] == estate) && e['topic'] == topic,
       );
+  bool priorities(String estate) =>
+      affects('access', estate) ||
+      events.any((e) => e['estate_id'] == estate && const {
+        'dues', 'reports', 'maintenance', 'reservations', 'emergencies',
+        'visits', 'shifts'
+      }.contains(e['topic']));
+
   bool inbox(String estate) =>
-      affects('inbox', estate) ||
+      priorities(estate) || affects('inbox', estate) ||
       events.any((e) =>
           e['estate_id'] == estate &&
           (e['message'] != '' ||
-              const {'bulletins', 'reports', 'dues', 'visits', 'posts'}
+              const {'bulletins', 'vehicles', 'posts'}
                   .contains(e['topic'])));
 }
 

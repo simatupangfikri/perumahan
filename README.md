@@ -2,6 +2,14 @@
 
 Aplikasi Flutter untuk Android dan iOS. Warga dan pengelola memakai [server Go](../perumahan_backend/README.md) dan SQLite yang sama dengan [web Next.js](../perumahan_web/README.md). Flutter mengakses [API v1](../perumahan_backend/API.md), tanpa mengakses berkas database atau menyertakan kunci server dalam aplikasi. Cuaca tetap berasal dari BMKG dan pemutaran kamera memakai alamat yang diatur pengelola.
 
+## Phase 14 — Pengaduan dan evaluasi
+
+Gunakan [backend skema 13](../perumahan_backend/OPERATIONS.md). Dari **Laporan**, pilih kategori dan lampirkan foto JPG/PNG opsional hingga 2 MB dan 8 megapiksel. Pengiriman awal saat offline masuk antrean bersama foto. Tenggat mulai dihitung saat Go menerima laporan. Tindakan lainnya membutuhkan koneksi.
+
+Ketuk kartu laporan untuk melihat tenggat, eskalasi, riwayat foto dan hasil. Setelah selesai, pelapor bisa memberi 1–5 bintang dan ulasan satu kali per penanganan. Bila kendala berlanjut, pilih **Ajukan ulang**, isi alasan dan tambahkan foto jika perlu.
+
+Pengelola dapat membuka **Laporan warga** untuk menangani langsung, atau **Evaluasi layanan** untuk mengubah tenggat kategori dan memeriksa kinerja teknisi serta vendor. Untuk laporan bertiket, gunakan **Operasional**. Lampirkan foto sebelum saat mulai dan foto sesudah saat mengirim hasil. Pelapor dapat melihat foto, serta catatan hasil yang disetujui. Jangan sertakan informasi pribadi.
+
 ## Menjalankan pengembangan lokal
 
 Gunakan Flutter 3.47.6 sesuai `.fvmrc`, SDK Android dengan JDK 17, atau Xcode untuk simulator iOS. Bila memakai FVM, ganti `flutter` dengan `fvm flutter`.
@@ -97,3 +105,31 @@ GO_TEST_BINARY="$PWD/../perumahan_backend/perumahan" flutter test
 Variabel `GO_TEST_BINARY` mengaktifkan pengujian Flutter ke server Go baru di port loopback acak dengan database dan email sementara. Tanpa variabel ini hanya pengujian unit dan widget yang berjalan.
 
 Uji manual memakai dua sesi dengan perumahan sama. Buat pengumuman di web saat kotak notifikasi mobile terbuka. Kirim laporan dari ponsel, ubah status di web dan periksa riwayat di ponsel. Terakhir putus jaringan, simpan satu laporan, lalu sambungkan kembali dan pastikan hanya ada satu laporan baru.
+
+## Phase 10 — Pos keamanan
+
+Buka **Pos keamanan** dari beranda. Pendaftaran tamu mendukung antrean. Setelah persetujuan, pendaftar dapat memperlihatkan QR atau membagikan tangkapan layar secara pribadi. Petugas memilih **Pindai QR**, mengambil foto atau memilih gambar, memeriksa identitas dan mengonfirmasi masuk. Kode juga dapat ditempel manual. QR hanya berlaku sekali pada tanggal kunjungan WIB. Foto diproses di perangkat.
+
+Daftarkan pelat di **Kendaraan**. Petugas dapat mencari kendaraan serta mencatat masuk dan keluar. Pengelola menjadwalkan piket. Petugas mulai piket sesuai rentang jadwal dan mengakhiri dengan catatan serah terima.
+
+**Minta bantuan darurat** mengirim kategori dan lokasi ke petugas serta pengelola. Pastikan lokasi benar. Permintaan memerlukan koneksi langsung, tanpa antrean atau pengiriman ulang otomatis. Periksa status sampai ada respons. Gunakan tombol kontak bila tidak ada respons. Aplikasi tidak menelepon layanan darurat umum. Penerimaan push saat aplikasi ditutup tetap memerlukan konfigurasi perangkat.
+
+## Phase 11 — Fasilitas dan lingkungan
+
+Gunakan [server Go skema 10](../perumahan_backend/OPERATIONS.md#fasilitas-dan-lingkungan). Pengelola mengatur katalog, jadwal, kamera, publikasi dan kode wilayah cuaca melalui [portal web](http://localhost:8080/lingkungan/).
+
+- Buka **Booking** untuk melihat fasilitas dan jam penggunaan dalam WIB. Satu slot berlaku untuk satu pemesan. Periksa **Riwayat reservasi** untuk membaca keputusan dan alasan. Pengelola juga bisa menyetujui, menolak atau membatalkan lewat layar ini. Pembatalan harus dilakukan sebelum mulai.
+- **CCTV** menyaring kamera sesuai hak akses. Status diatur oleh pengelola. Perangkat perlu bisa menjangkau alamat layanan siaran.
+- Beranda menampilkan pengangkutan sampah terdekat dan kondisi lingkungan. Buka **Jadwal** untuk semua rute, atau **Kontak** untuk membuka nomor di aplikasi telepon. Notifikasi baru mengarah ke jenis informasi yang sesuai. **Cuaca** mengambil prakiraan dari BMKG bila kode wilayah tersedia.
+
+## Phase 12 — Operasional
+
+Buka **Lainnya → Operasional** atau ketuk notifikasi pekerjaan. Pengelola mengatur inventaris, teknisi, vendor dan jadwal melalui [web](http://localhost:8080/operasional/). Di ponsel pengelola dapat meninjau data tersebut, membuat tiket, memilih penanggung jawab, memeriksa hasil dan mencatat biaya. Pembukuan lewat ponsel memakai tanggal server saat ini dalam WIB. Gunakan web untuk tanggal pengeluaran lain dan koreksi buku kas.
+
+Teknisi yang terhubung ke akun anggota aktif hanya melihat tugas miliknya. Pilih **Mulai pekerjaan**, lalu **Kirim hasil** dengan catatan. Pengelola dapat mengembalikan pekerjaan, menyelesaikannya atau membatalkan dengan alasan. Perubahan memerlukan koneksi server. Jika koneksi putus saat menyimpan, muat ulang tiket dan cek riwayat sebelum mencoba lagi.
+
+## Phase 13 — Dasbor prioritas dan notifikasi
+
+Gunakan server Go dengan skema 12. Beranda menyajikan pekerjaan sesuai peran di perumahan terpilih, diperbarui saat ada perubahan data dan tiap menit. Kotak masuk menampilkan sampai 100 pesan, dapat dicari dan difilter menurut kategori atau status baca. Menandai satu pesan atau semua pesan akan tersinkron ke web dan perangkat lain. Pengaturan push tidak menyembunyikan pekerjaan. Peringatan darurat selalu aktif.
+
+Pengelola bisa melihat daftar iuran dan laporan warga melalui prioritas. Tombol tindak lanjut membuka portal di host server Go dan memerlukan sesi web. Akses warga dan petugas tetap mengikuti keanggotaan aktif.

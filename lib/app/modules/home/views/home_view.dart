@@ -15,7 +15,10 @@ import '../../laporan/views/laporan_view.dart';
 import '../../../services/auth_service.dart';
 import '../../profil/controllers/profil_controller.dart';
 import '../../profil/views/profil_view.dart';
+import '../../services/amenity_details.dart';
 import '../../services/community_view.dart';
+import '../../gate/gate_view.dart';
+import '../../gate/emergency.dart';
 import '../controllers/home_controller.dart';
 
 class HomeView extends GetView<HomeController> {
@@ -113,6 +116,10 @@ class HomeView extends GetView<HomeController> {
                                       'Semua';
                                   c.selectedEstate.value = id;
                                 })),
+                      EmergencyBanner(
+                          key: ValueKey('sos-${estate.id}'),
+                          estate: estate,
+                          open: () => openGate(context, estate, 'emergencies')),
                       Expanded(
                           child: IndexedStack(
                               key: ValueKey(estate.id),
@@ -168,16 +175,35 @@ class _Dashboard extends StatefulWidget {
 
 class _DashboardState extends State<_Dashboard> {
   static const primaryColor = Color(0xFF176B55);
+  final pickupRefresh = AmenityRefresh();
+  Future<List<RowData>> loadPickups() => pickupRefresh.watch(
+      load('jadwal'), () => setState(() {
+        pickups = loadPickups();
+      }));
+
   Future<List<RowData>> load(String kind) =>
       Get.find<ResidentService>().bulletins(widget.estate.id, kind);
   late final service = Get.find<ResidentService>();
   late Future<int> unread = service.unread(widget.estate.id);
+  late Future<List<RowData>> priorities = service.priorities(widget.estate.id);
+  late final Timer refreshPriorities;
+
+  void reloadPriorities() {
+    if (mounted) {
+      setState(() {
+        priorities = service.priorities(widget.estate.id);
+      });
+    }
+  }
   late final StreamSubscription<Changes> subscription;
   @override
   void initState() {
     super.initState();
+    refreshPriorities = Timer.periodic(
+        const Duration(minutes: 1), (_) => reloadPriorities());
     subscription = service.sync.updates.listen((changes) {
       if (!mounted) return;
+      if (changes.priorities(widget.estate.id)) reloadPriorities();
       if (changes.inbox(widget.estate.id)) {
         setState(() {
           unread = service.unread(widget.estate.id);
@@ -190,6 +216,7 @@ class _DashboardState extends State<_Dashboard> {
   void reload() {
     news = load('pengumuman');
     environment = load('lingkungan');
+    pickups = loadPickups();
   }
 
   @override
@@ -197,6 +224,7 @@ class _DashboardState extends State<_Dashboard> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.account != widget.account) {
       reload();
+      priorities = service.priorities(widget.estate.id);
       unread = service.unread(widget.estate.id);
     }
   }
@@ -204,10 +232,13 @@ class _DashboardState extends State<_Dashboard> {
   @override
   void dispose() {
     subscription.cancel();
+    refreshPriorities.cancel();
+    pickupRefresh.cancel();
     super.dispose();
   }
 
   late Future<List<RowData>> news = load('pengumuman');
+  late Future<List<RowData>> pickups = loadPickups();
   late Future<List<RowData>> environment = load('lingkungan');
   @override
   Widget build(BuildContext context) {
@@ -224,6 +255,11 @@ class _DashboardState extends State<_Dashboard> {
 
                 // Emergency
                 _emergencyCard(),
+                SizedBox(height: 12.h),
+                PriorityPanel(
+                    estate: widget.estate,
+                    future: priorities,
+                    retry: reloadPriorities),
                 SizedBox(height: 25.h),
 
                 // Layanan utama
@@ -257,7 +293,12 @@ class _DashboardState extends State<_Dashboard> {
                         }),
                     builder: (items) => _announcementCard(items.firstOrNull)),
                 SizedBox(height: 12.h),
-                _wasteScheduleCard(),
+                RemoteSection(
+                    future: pickups,
+                    retry: () => setState(() {
+                          pickups = loadPickups();
+                        }),
+                    builder: _wasteScheduleCard),
                 SizedBox(height: 25.h),
 
                 // Kondisi lingkungan
@@ -284,7 +325,9 @@ class _DashboardState extends State<_Dashboard> {
     );
   }
 
-  Widget _wasteScheduleCard() {
+  Widget _wasteScheduleCard(List<RowData> rows) {
+    final first = rows.firstOrNull;
+    final next = amenityTime(first?['next_pickup'] ?? '');
     return InkWell(
       onTap: () =>
           openCommunity(context, widget.estate, CommunityMenu.schedule),
@@ -322,7 +365,13 @@ class _DashboardState extends State<_Dashboard> {
                   ),
                   SizedBox(height: 5.h),
                   Text(
-                    'Lihat jadwal pengangkutan sampah lingkungan.',
+                    first == null
+                        ? 'Belum ada jadwal pengangkutan.'
+                        : next.isEmpty
+                            ? first['title']
+                            : "${first['title']} · $next",
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 10.sp,
                       color: Colors.grey.shade600,
@@ -346,7 +395,13 @@ class _DashboardState extends State<_Dashboard> {
         ? [('Informasi lingkungan', 'Belum ada informasi dari pengelola.')]
         : [
             for (final row in bulletins.take(3))
-              (row['title'] as String, row['body'] as String)
+              (
+                row['title'] as String,
+                [
+                  if ((row['condition'] ?? '') != '') row['condition'],
+                  row['body']
+                ].join(' · ')
+              )
           ];
     return InkWell(
         onTap: () =>
@@ -632,72 +687,45 @@ class _DashboardState extends State<_Dashboard> {
 
   // ================= EMERGENCY =================
 
-  Widget _emergencyCard() {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(18.w),
-      decoration: BoxDecoration(
-        color: const Color(0xFFB93838),
-        borderRadius: BorderRadius.circular(18.r),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.red.withValues(alpha: 0.12),
-            blurRadius: 12,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Row(
+  Widget _emergencyCard() => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            padding: EdgeInsets.all(12.w),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(14.r),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFB93838),
+              padding: const EdgeInsets.symmetric(vertical: 16),
             ),
-            child: Icon(
-              Icons.sos,
-              color: Colors.white,
-              size: 30.sp,
-            ),
+            onPressed: () async {
+              final ok = await sendEmergency(context, widget.estate);
+              if (mounted && ok) {
+                openGate(context, widget.estate, 'emergencies');
+              }
+            },
+            icon: const Icon(Icons.sos),
+            label: const Text('Minta bantuan darurat'),
           ),
-          SizedBox(width: 14.w),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Keadaan Darurat?',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 15.sp,
-                    fontWeight: FontWeight.bold,
-                  ),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              TextButton.icon(
+                onPressed: () => openGate(
+                  context,
+                  widget.estate,
+                  widget.estate.role == 'security' ? 'shifts' : 'visits',
                 ),
-                SizedBox(height: 4.h),
-                Text(
-                  'Hubungi security perumahan sekarang.',
-                  style: TextStyle(
-                    color: Colors.white70,
-                    fontSize: 11.sp,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            onPressed: () =>
-                openCommunity(context, widget.estate, CommunityMenu.contacts),
-            icon: Icon(
-              Icons.arrow_forward_ios,
-              color: Colors.white,
-              size: 18.sp,
-            ),
+                icon: const Icon(Icons.shield_outlined),
+                label: const Text('Pos keamanan'),
+              ),
+              TextButton.icon(
+                onPressed: () => openCommunity(
+                    context, widget.estate, CommunityMenu.contacts),
+                icon: const Icon(Icons.call_outlined),
+                label: const Text('Kontak'),
+              ),
+            ],
           ),
         ],
-      ),
-    );
-  }
+      );
 
   // ================= SECTION TITLE =================
 

@@ -43,6 +43,7 @@ void main() {
     requests = [];
     var booked = false;
     var read = 0;
+    final readItems = <int>{};
     String? reference;
     client = GoClient(Uri.parse('https://test.invalid/api/v1'), MemoryVault(),
         streamClient: () => MockClient.streaming(
@@ -65,11 +66,19 @@ void main() {
                   'user': {'id': user}
                 };
               }
+            case 'emergencies':
+              if (request.method=='POST') response={'id':'sos-1'};
+            case 'priorities':
+              response = [
+                {'topic':'dues','kind':'late_dues','title':'Iuran tertunggak',
+                 'level':'urgent','amount':50000,'count':1,'date':'2026-12-01'}
+              ];
             case 'notifications':
               response = {
                 'items': [
                   {
                     'id': 3,
+                    'read': readItems.contains(3),
                     'topic': 'dues',
                     'message': 'Tagihan iuran baru',
                     'created_at': '2026-12-02T01:00:00Z'
@@ -78,7 +87,8 @@ void main() {
                 'read_through': read
               };
             case 'read':
-              read = body['through'];
+              if (body['through'] != null) read = body['through'];
+              if (body['id'] != null) readItems.add(body['id']);
               response = {};
             case 'forgot':
               response = {};
@@ -142,6 +152,17 @@ void main() {
               ];
             case 'logout':
               response = {};
+            case 'reservations':
+              response = [
+                {
+                  'slot_id': 'slot-test',
+                  'facility': 'Aula uji',
+                  'starts_at': '2099-01-01T01:00:00Z',
+                  'ends_at': '2099-01-01T02:00:00Z',
+                  'status': booked ? 'pending' : 'cancelled',
+                  'mine': true
+                }
+              ];
             case 'slots':
               response = [
                 {
@@ -149,6 +170,9 @@ void main() {
                   'facility': 'Aula uji',
                   'starts_at': '2099-01-01T01:00:00Z',
                   'ends_at': '2099-01-01T02:00:00Z',
+                  'approval': true,
+                  'capacity': 20,
+                  'status': booked ? 'pending' : '',
                   'booked': booked,
                   'mine': booked
                 }
@@ -219,6 +243,30 @@ void main() {
     expect(fresh.signedIn, isFalse);
   });
 
+  testWidgets('Pos keamanan membatasi menu penghuni dan meminta konfirmasi SOS', (tester) async {
+    usePhoneSize(tester);
+    await client.login(email: 'warga@example.test', password: 'test-password');
+    await tester.pumpWidget(MyApp(client: client, realtime: false));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pos keamanan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Piket'), findsNothing);
+    expect(find.text('Pindai QR'), findsNothing);
+    await tester.tap(find.text('Kendaraan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tambah kendaraan'), findsOneWidget);
+    await tester.tap(find.text('Darurat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Minta bantuan darurat'));
+    await tester.pumpAndSettle();
+    final alarms=requests.where((r)=>r.method=='POST' && r.url.path.endsWith('/emergencies'));
+    expect(alarms,isEmpty);
+    expect(find.text('Blok A No. 17'),findsOneWidget);
+    await tester.tap(find.text('Kirim permintaan darurat'));
+    await tester.pumpAndSettle();
+    expect(jsonDecode(alarms.single.body),{'location':'Blok A No. 17','category':'Keamanan'});
+  });
+
   testWidgets('Dasbor memuat ulang notifikasi saat SSE masuk', (tester) async {
     usePhoneSize(tester);
     await client.login(email: 'warga@example.test', password: 'test-password');
@@ -230,12 +278,16 @@ void main() {
     events.add(utf8.encode('data: {"cursor":2,"reset":true,"events":[]}\n\n'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Terhubung'), findsOneWidget);
+    int priorityReads() =>
+        requests.where((r) => r.url.path.endsWith('/priorities')).length;
+    final previous = priorityReads();
     final ready = inboxReads();
     expect(ready, greaterThan(before));
     events.add(utf8.encode(
         'data: {"cursor":3,"reset":false,"events":[{"id":3,"estate_id":"$estate","topic":"dues","message":"Tagihan iuran baru"}]}\n\n'));
     await tester.pumpAndSettle();
     expect(inboxReads(), greaterThan(ready));
+    expect(priorityReads(), greaterThan(previous));
     await tester.pumpWidget(const SizedBox.shrink());
     await events.close();
   });
@@ -315,6 +367,37 @@ void main() {
     expect(client.signedIn, isFalse);
   });
 
+  testWidgets('Prioritas, pencarian dan status baca satu pesan', (tester) async {
+    usePhoneSize(tester);
+    await client.login(email:'warga@example.test',password:'test-password');
+    await tester.pumpWidget(MyApp(client:client,realtime:false));
+    await tester.pumpAndSettle();
+    int priorityReads() =>
+        requests.where((r) => r.url.path.endsWith('/priorities')).length;
+    final refreshed = priorityReads();
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(priorityReads(), greaterThan(refreshed));
+    await tester.tap(find.text('Iuran tertunggak'));
+    await tester.pumpAndSettle();
+    expect(requests.any((r)=>r.url.path.endsWith('/dues')),isTrue);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Notifikasi'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField),'asing');
+    await tester.pumpAndSettle();
+    expect(find.text('Tagihan iuran baru'),findsNothing);
+    await tester.enterText(find.byType(TextField),'iuran');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Belum dibaca'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tandai dibaca'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tagihan iuran baru'),findsNothing);
+    expect(jsonDecode(requests.singleWhere((r)=>r.method=='PUT').body),{'id':3});
+  });
+
   testWidgets('Notifikasi, status baca dan pengaturan ulang akun',
       (tester) async {
     usePhoneSize(tester);
@@ -368,6 +451,14 @@ void main() {
             target, find.byType(CustomScrollView), const Offset(0, -260));
       }
       await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      if ((label == 'Booking' || label == 'Iuran') &&
+          target.hitTestable().evaluate().isEmpty) {
+        // The dashboard grid scrolls with its parent, behind the bottom bar.
+        await tester.drag(find.byType(CustomScrollView).first,
+            const Offset(0, -250));
+        await tester.pumpAndSettle();
+      }
       await tester.tap(target);
       await tester.pumpAndSettle();
     }
@@ -375,9 +466,15 @@ void main() {
     await tester.drag(find.text('Selamat Datang,'), const Offset(0, 380));
     await tester.pumpAndSettle();
     await tapText('Booking');
+    expect(find.textContaining('Kapasitas 20 orang'), findsOneWidget);
     await tapText('Pesan');
     await tapText('Ya');
     expect(find.textContaining('Pesanan saya'), findsOneWidget);
+    await tapText('Riwayat reservasi');
+    expect(find.text('Menunggu persetujuan'), findsOneWidget);
+    expect(find.text('Setujui'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tapText('Batalkan');
     await tapText('Ya');
     expect(find.text('Pesan'), findsOneWidget);

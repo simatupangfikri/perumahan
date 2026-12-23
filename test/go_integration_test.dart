@@ -7,7 +7,10 @@ import 'package:http/testing.dart';
 import 'package:perumahan/app/data/account_security.dart';
 import 'package:perumahan/app/data/resident_service.dart';
 import 'package:perumahan/app/data/community_service.dart';
+import 'package:perumahan/app/data/complaint_service.dart';
 import 'package:perumahan/app/data/outbox.dart';
+import 'package:perumahan/app/data/gate_service.dart';
+import 'package:perumahan/app/data/maintenance_service.dart';
 
 import 'memory_vault.dart';
 
@@ -149,14 +152,228 @@ void main() {
       await service.markRead(estate, event['id']);
       await read;
       expect(await service.unread(estate), 0);
+      final gate = GateService(service, estate);
+      final live = waitFor(first, 'emergencies');
+      await gate.raise('Medis', 'Taman selatan');
+      expect((await live).events.toString(), isNot(contains('Taman selatan')));
+      final alert = (await gate.rows('emergencies?active=1')).single;
+      expect(alert['location'], 'Taman selatan');
+      expect((await service.priorities(estate)).first['kind'], 'sos');
+      await gate.update(
+        'emergencies',
+        alert['id'],
+        'cancel',
+        note: 'Simulasi selesai',
+      );
+      expect(await gate.rows('emergencies?active=1'), isEmpty);
+      expect(await service.priorities(estate), isEmpty);
+      final vehicle = await gate.create('vehicles', {
+        'plate': 'B 123 XX',
+        'vehicle_type': 'Motor',
+        'description': 'Merah',
+      });
+      await gate.update('vehicles', vehicle['id'], 'in');
+      expect((await gate.rows('vehicles')).single['last'], 'in');
+      final date = DateTime.now()
+          .toUtc()
+          .add(const Duration(hours: 7))
+          .toIso8601String()
+          .substring(0, 10);
+      await service.addVisit('tamuuji', estate, [
+        'Tamu',
+        'Z 4',
+        date,
+        'B 234 AA',
+        'Mobil',
+      ]);
+      await gate.update('visits', 'tamuuji', 'approve');
+      final String pass = (await gate.rows('visits')).single['code'];
+      expect((await gate.check(pass))['plate'], 'B234AA');
+      await gate.update('visits', 'tamuuji', 'arrival', code: pass);
+      await expectLater(gate.check(pass), throwsA(isA<ApiError>()));
+      await gate.update('visits', 'tamuuji', 'departure');
+      expect((await gate.rows('visits')).single['status'], 'departed');
+      await service.markRead(
+        estate,
+        (await service.notifications(estate)).first['id'],
+      );
+      final catalog = await web.post('$path/management/facilities', {
+        'name': 'Aula',
+        'location': 'Taman',
+        'capacity': 30,
+        'approval': true,
+        'active': true,
+      });
+      expect((await service.facilities(estate)).single['name'], 'Aula');
+      final start = DateTime.now().toUtc().add(const Duration(days: 2));
+      final publishSlots = waitFor(first, 'slots');
+      await web.post('$path/management/slots', {
+        'facility_id': catalog['id'],
+        'starts_at': start.toIso8601String(),
+        'ends_at': start.add(const Duration(hours: 2)).toIso8601String(),
+        'weeks': 2,
+      });
+      await publishSlots;
+      final slots = await service.slots(estate);
+      expect(slots, hasLength(2));
+      expect(slots.first['capacity'], 30);
+      final String slotID = slots.first['slot_id'];
+      final newBooking = waitFor(first, 'reservations');
+      await service.bookSlot(estate, slotID);
+      await newBooking;
+      final reservation = (await service.reservations(estate)).single;
+      expect(reservation['status'], 'pending');
+      expect((await service.priorities(estate)).first['topic'], 'reservations');
+      await service.reviewReservation(
+        estate,
+        reservation['id'],
+        'approved',
+        '',
+      );
+      expect((await service.slots(estate)).first['status'], 'approved');
+      await service.cancelBooking(estate, slotID);
+      expect(
+        (await service.reservations(estate)).single['status'],
+        'cancelled',
+      );
+      expect((await service.slots(estate)).first['booked'], false);
+      final cameraUpdate = waitFor(first, 'cameras');
+      await web.post('$path/management/cameras', {
+        'name': 'Kamera A',
+        'location': 'Pos',
+        'is_online': true,
+        'audience': 'staff',
+        'stream_url': 'https://example.test/live',
+      });
+      expect(
+        (await cameraUpdate).events.toString(),
+        isNot(contains('example.test')),
+      );
+      expect((await service.cameras(estate)).single['audience'], 'staff');
+      final scheduleUpdate = waitFor(first, 'bulletins');
+      await web.post('$path/management/bulletins', {
+        'kind': 'jadwal',
+        'title': 'Blok A',
+        'weekdays': '1,4',
+        'pickup_time': '07:00',
+      });
+      expect((await scheduleUpdate).events.last['section'], 'jadwal');
+      expect(
+        (await service.bulletins(estate, 'jadwal')).single['next_pickup'],
+        endsWith('07:00:00+07:00'),
+      );
+      await web.post('$path/management/bulletins', {
+        'kind': 'kontak',
+        'title': 'Pos',
+        'phone': '021 555 0101',
+      });
+      expect(
+        (await service.bulletins(estate, 'kontak')).single['phone'],
+        '0215550101',
+      );
+      await web.post('$path/management/bulletins', {
+        'kind': 'lingkungan',
+        'title': 'Air',
+        'condition': 'Perbaikan',
+        'body': 'Pipa sedang diperbaiki',
+      });
+      expect(
+        (await service.bulletins(estate, 'lingkungan')).single['condition'],
+        'Perbaikan',
+      );
+      final latest = (await service.notifications(estate)).first;
+      expect(latest['section'], 'lingkungan');
+      await service.markRead(estate, latest['id']);
+      final maintenance = MaintenanceService(service, estate);
+      final assetUpdate = waitFor(first, 'maintenance');
+      final asset = await web.post('$path/management/maintenance/assets', {
+        'name': 'Pompa utama',
+        'code': 'PM-03',
+        'category': 'Air',
+        'location': 'Tandon',
+        'condition': 'Baik',
+        'active': true,
+        'value': 0,
+      });
+      expect(
+        (await assetUpdate).events.toString(),
+        isNot(contains('Pompa utama')),
+      );
+      final vendor = await web.post('$path/management/maintenance/providers', {
+        'name': 'Servis pompa',
+        'kind': 'vendor',
+        'specialty': 'Mesin',
+        'phone': '0215550123',
+        'active': true,
+      });
+      await maintenance.saveTicket({
+        'title': 'Cek air',
+        'estimate': 150000,
+        'priority': 'Normal',
+        'asset_id': asset['id'],
+        'vendor_id': vendor['id'],
+        'due': date,
+      });
+      Future<RowData> currentTicket() async =>
+          workRows(await maintenance.board(), 'tickets').single;
+      final ticket = await currentTicket();
+      expect(ticket['status'], 'open');
+      expect((await service.priorities(estate)).first['kind'], 'today_work');
+      await maintenance.act(ticket, 'start');
+      await maintenance.act(
+        await currentTicket(),
+        'submit',
+        note: 'Pipa diganti',
+      );
+      final review = await currentTicket();
+      final cashSignal = waitFor(first, 'finance');
+      await maintenance.act(
+        review,
+        'complete',
+        amount: 90000,
+        day: date,
+        category: 'Infrastruktur',
+      );
+      await cashSignal;
+      await expectLater(
+        maintenance.act(
+          review,
+          'complete',
+          amount: 90000,
+          day: date,
+          category: 'Infrastruktur',
+        ),
+        throwsA(isA<ApiError>()),
+      );
+      expect(
+        workRows(await maintenance.board(), 'costs').single['amount'],
+        90000,
+      );
+      expect(
+        (await maintenance.history(ticket['id'])).first['action'],
+        'complete',
+      );
+      final list = await service.notifications(estate);
+      expect(list.first['topic'], 'maintenance');
+      final itemSignal = waitFor(first, 'inbox');
+      await service.readOne(estate, list.first['id']);
+      await itemSignal;
+      final updated = await service.notifications(estate);
+      expect(updated[0]['unread'], false);
+      expect(updated[1]['unread'], true);
+      expect((await web.get('$path/notifications'))['items'][0]['read'], true);
+      await service.markRead(estate, list.first['id']);
       final receiver = await app.post('/push/device', {'platform': 'android'});
       expect(receiver['secret'], startsWith('push_'));
       expect((await app.get('/push/device'))['platform'], 'android');
       await first.dispose();
 
       await offline.restore();
+      const photo =
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
       final payload = {
         'id': 'report-1',
+        'photo': photo,
         'category': 'Keamanan',
         'title': 'Gerbang',
         'description': 'Macet',
@@ -205,17 +422,47 @@ void main() {
         (await web.rows('$path/management/reports')).single['title'],
         'Gerbang',
       );
-      await web.request('PUT', '$path/management/reports/report-1', {
-        'status': 'Diproses',
-      });
+      final complaints = ComplaintService(
+        ResidentService(restored, resumed),
+        estate,
+      );
+      final target = (await complaints.quality())['targets'].firstWhere(
+        (t) => t['category'] == 'Keamanan',
+      );
+      await complaints.saveTarget(target, 6);
+      await complaints.advance('report-1', 1, 'Diproses', photo: photo);
       expect((await service.reports(estate)).single['status'], 'Diproses');
+      await web.request('PUT', '$path/management/reports/report-1', {
+        'cycle': 1,
+        'status': 'Selesai',
+        'result': 'Engsel diganti',
+        'photo': photo,
+      });
+      final history = await complaints.history('report-1');
+      expect(history['status'], 'Selesai');
+      expect(history['cycles'].single['result'], 'Engsel diganti');
+      expect(history['photos'].length, 3);
+      final bytes = await complaints.photo(history['photos'].first['id']);
+      expect(bytes.take(2), [255, 216]);
+      await complaints.rate('report-1', 1, 4, 'Rapi');
+      await expectLater(
+        complaints.rate('report-1', 1, 5, ''),
+        throwsA(isA<ApiError>()),
+      );
+      await complaints.reopen('report-1', 1, 'Masih tersendat', photo: photo);
+      final cycles = (await complaints.history('report-1'))['cycles'];
+      expect(cycles.last['stars'], 4);
+      expect(cycles.first['cycle'], 2);
+      expect(cycles.first['deadline'] - cycles.first['opened'], 6 * 3600);
       await web.changePassword(password, 'pass-test-456');
       await expectLater(restored.get('/me/access'), throwsA(isA<ApiError>()));
       expect(restored.signedIn, isFalse);
-      final revoked = await client.get(
-        app.url('/push/events'),
-        headers: {'Authorization': 'Bearer ${receiver['secret']}'},
-      ).timeout(const Duration(seconds: 8));
+      final revoked = await client
+          .get(
+            app.url('/push/events'),
+            headers: {'Authorization': 'Bearer ${receiver['secret']}'},
+          )
+          .timeout(const Duration(seconds: 8));
       expect(revoked.statusCode, 401);
     },
     skip: exe == null

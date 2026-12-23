@@ -8,6 +8,10 @@ class AccountSecurity {
     'dues': 'Iuran warga',
     'reports': 'Laporan',
     'visits': 'Kunjungan tamu',
+    'vehicles': 'Kendaraan',
+    'shifts': 'Jadwal piket',
+    'reservations': 'Reservasi fasilitas',
+    'maintenance': 'Tiket pekerjaan',
     'posts': 'Forum warga',
   };
   Future<List<RowData>> devices() => api.rows('/me/devices');

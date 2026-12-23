@@ -13,6 +13,7 @@ Uri? cameraLink(RowData row) {
   if (row['is_online'] != true ||
       uri == null ||
       !{'https', 'http'}.contains(uri.scheme) ||
+      uri.userInfo.isNotEmpty ||
       uri.host.isEmpty) {
     return null;
   }
@@ -132,7 +133,7 @@ class CctvView extends GetView<CctvController> {
                 ),
                 SizedBox(height: 8.h),
                 Text(
-                  'Akses kamera pengawas untuk memantau area umum perumahan.',
+                  'Status diatur pengelola. Tayangan dibuka di layanan kamera.',
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.85),
                     fontSize: 12.sp,
@@ -309,7 +310,7 @@ class CctvView extends GetView<CctvController> {
                   .contains(query));
           if (matches.isEmpty) {
             return Text(rows.isEmpty
-                ? 'Belum ada kamera di perumahan ini.'
+                ? 'Belum ada kamera yang dapat diakses.'
                 : 'Kamera tidak ditemukan.');
           }
           return Column(children: [
@@ -375,7 +376,11 @@ class CctvView extends GetView<CctvController> {
                     ),
                     SizedBox(height: 7.h),
                     Text(
-                      camera['id'],
+                      switch (camera['audience']) {
+                        'owner' => 'Khusus pengelola',
+                        'staff' => 'Petugas dan pengelola',
+                        _ => 'Anggota perumahan',
+                      },
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

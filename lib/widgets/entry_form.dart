@@ -22,12 +22,13 @@ class EntryField {
 
 Future<bool> editEntry(BuildContext context,
     {Widget? extra,
+    String submit = 'Simpan',
     required String title,
     required List<EntryField> fields,
     required Future<void> Function(List<String>) save}) async {
   return await Navigator.of(context).push<bool>(MaterialPageRoute(
         builder: (_) =>
-            _EntryForm(extra: extra, title: title, fields: fields, save: save),
+            _EntryForm(submit: submit, extra: extra, title: title, fields: fields, save: save),
       )) ??
       false;
 }
@@ -35,10 +36,12 @@ Future<bool> editEntry(BuildContext context,
 class _EntryForm extends StatefulWidget {
   const _EntryForm(
       {this.extra,
+      required this.submit,
       required this.title,
       required this.fields,
       required this.save});
   final Widget? extra;
+  final String submit;
   final String title;
   final List<EntryField> fields;
   final Future<void> Function(List<String>) save;
@@ -139,7 +142,7 @@ class _EntryFormState extends State<_EntryForm> {
                                 color: Theme.of(context).colorScheme.error))),
                   ElevatedButton(
                       onPressed: busy ? null : save,
-                      child: Text(busy ? 'Menyimpan…' : 'Simpan')),
+                      child: Text(busy ? 'Menyimpan…' : widget.submit)),
                 ]))),
       ));
 }

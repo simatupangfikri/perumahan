@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import 'package:uuid/uuid.dart';
 
+import '../../../widgets/complaint_view.dart';
 import '../../../widgets/entry_form.dart';
 import '../../../widgets/finance_view.dart';
 import '../../../widgets/notification_settings.dart';
@@ -15,14 +16,24 @@ import '../../../widgets/resident_dues.dart';
 import '../../data/community_service.dart';
 import '../../data/resident_service.dart';
 import '../../services/auth_service.dart';
+import '../gate/gate_view.dart';
+import '../maintenance/maintenance_view.dart';
+import '../home/controllers/home_controller.dart';
+import '../laporan/controllers/laporan_controller.dart';
+import 'amenity_details.dart';
+
+part 'attention.dart';
 
 enum CommunityMenu {
-  guests('Tamu', Icons.directions_car_outlined),
+  guests('Pos keamanan', Icons.shield_outlined),
+  maintenance('Operasional', Icons.build_outlined),
   dues('Iuran', Icons.account_balance_wallet_outlined),
   booking('Booking', Icons.calendar_month_outlined),
+  facilities('Daftar fasilitas', Icons.apartment_outlined),
+  reservations('Riwayat reservasi', Icons.history),
   forum('Forum', Icons.forum_outlined),
   schedule('Jadwal sampah', Icons.recycling_outlined),
-  contacts('Kontak', Icons.support_agent),
+  contacts('Kontak darurat', Icons.support_agent),
   weather('Cuaca', Icons.cloud_outlined),
   announcements('Pengumuman', Icons.campaign_outlined),
   environment('Kondisi lingkungan', Icons.park_outlined),
@@ -39,6 +50,21 @@ void openCommunity(
   CommunityMenu menu, {
   RowData? thread,
 }) {
+  if (menu == CommunityMenu.maintenance) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MaintenanceView(
+          service: Get.find<ResidentService>(),
+          estate: estate,
+        ),
+      ),
+    );
+    return;
+  }
+  if (menu == CommunityMenu.guests) {
+    openGate(context, estate);
+    return;
+  }
   Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => CommunityView(estate: estate, menu: menu, thread: thread),
@@ -64,8 +90,10 @@ class _CommunityViewState extends State<CommunityView> {
   late final service = Get.find<ResidentService>();
   late Future<List<RowData>> data = load();
   bool saving = false;
+  bool unreadOnly = false;
+  String category = '', search = '';
+  final refresh = AmenityRefresh();
   Estate get estate => widget.estate;
-  bool get staff => estate.role == 'security' || estate.role == 'owner';
 
   late final StreamSubscription<Changes> subscription;
   @override
@@ -77,6 +105,8 @@ class _CommunityViewState extends State<CommunityView> {
         CommunityMenu.guests => 'visits',
         CommunityMenu.dues => 'dues',
         CommunityMenu.booking => 'slots',
+        CommunityMenu.reservations => 'reservations',
+        CommunityMenu.facilities => 'facilities',
         CommunityMenu.forum => 'posts',
         _ => 'bulletins',
       };
@@ -91,6 +121,7 @@ class _CommunityViewState extends State<CommunityView> {
   @override
   void dispose() {
     subscription.cancel();
+    refresh.cancel();
     super.dispose();
   }
 
@@ -107,11 +138,19 @@ class _CommunityViewState extends State<CommunityView> {
   }
 
   Future<List<RowData>> load() => switch (widget.menu) {
-    CommunityMenu.guests => service.visits(estate),
+    CommunityMenu.guests || CommunityMenu.maintenance => Future.value([]),
     CommunityMenu.dues => service.dues(estate.id),
-    CommunityMenu.booking => service.slots(estate.id),
+    CommunityMenu.booking => refresh.watch(service.slots(estate.id), reload),
+    CommunityMenu.reservations => refresh.watch(
+      service.reservations(estate.id),
+      reload,
+    ),
+    CommunityMenu.facilities => service.facilities(estate.id),
     CommunityMenu.forum => service.discussions(estate.id, widget.thread?['id']),
-    CommunityMenu.schedule => service.bulletins(estate.id, 'jadwal'),
+    CommunityMenu.schedule => refresh.watch(
+      service.bulletins(estate.id, 'jadwal'),
+      reload,
+    ),
     CommunityMenu.contacts => service.bulletins(estate.id, 'kontak'),
     CommunityMenu.announcements => service.bulletins(estate.id, 'pengumuman'),
     CommunityMenu.environment => service.bulletins(estate.id, 'lingkungan'),
@@ -125,24 +164,6 @@ class _CommunityViewState extends State<CommunityView> {
   void reload() => setState(() {
     data = load();
   });
-
-  Future<void> addGuest() async {
-    final id = const Uuid().v4();
-    var sent = false;
-    final saved = await editEntry(
-      context,
-      title: 'Daftarkan tamu',
-      fields: const [
-        EntryField('Nama tamu'),
-        EntryField('Tujuan kunjungan'),
-        EntryField('Tanggal kunjungan', date: true),
-      ],
-      save: (fields) async {
-        sent = await service.addVisit(id, estate.id, fields);
-      },
-    );
-    if (mounted && saved) afterSend(sent);
-  }
 
   Future<void> writePost() async {
     final id = const Uuid().v4();
@@ -208,7 +229,14 @@ class _CommunityViewState extends State<CommunityView> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(mine ? 'Batalkan pemesanan?' : 'Pesan fasilitas?'),
-        content: Text("${slot['facility']} · ${dateTime(slot['starts_at'])}"),
+        content: Text(
+          [
+            slot['facility'],
+            slotTime(slot),
+            if (!mine && slot['approval'] == true)
+              'Perlu persetujuan pengelola.',
+          ].join('\n'),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -232,9 +260,6 @@ class _CommunityViewState extends State<CommunityView> {
 
   String dateTime(String raw) =>
       DateFormat('dd/MM/yyyy HH:mm').format(DateTime.parse(raw).toLocal());
-  String date(String raw) =>
-      DateFormat('dd/MM/yyyy').format(DateTime.parse(raw));
-
   Widget card(
     String title,
     String detail, {
@@ -249,50 +274,130 @@ class _CommunityViewState extends State<CommunityView> {
     ),
   );
 
-  Widget phoneButton(String number) => IconButton(
-    tooltip: 'Telepon $number',
-    icon: const Icon(Icons.call_outlined),
-    onPressed: () => openLink(context, Uri(scheme: 'tel', path: number)),
-  );
+  Widget? phoneButton(String? value) {
+    final number = dialNumber(value);
+    if (number == null) return null;
+    return IconButton(
+      tooltip: 'Telepon $number',
+      icon: const Icon(Icons.call_outlined),
+      onPressed: () => openLink(context, Uri(scheme: 'tel', path: number)),
+    );
+  }
+
+  Future<void> review(RowData row, String decision) async {
+    final saved = await editEntry(
+      context,
+      title: switch (decision) {
+        'approved' => 'Setujui reservasi',
+        'rejected' => 'Tolak reservasi',
+        _ => 'Batalkan reservasi',
+      },
+      extra: ListTile(
+        title: Text(row['facility']),
+        subtitle: Text("${row['name']}\n${slotTime(row)}"),
+      ),
+      submit: 'Konfirmasi',
+      fields: [
+        if (decision != 'approved')
+          const EntryField('Alasan', maxLength: 300, lines: 3),
+      ],
+      save: (fields) => service.reviewReservation(
+        estate.id,
+        row['id'],
+        decision,
+        fields.firstOrNull ?? '',
+      ),
+    );
+    if (mounted && saved) reload();
+  }
+
+  Widget reservation(RowData row) {
+    final owner = estate.role == 'owner';
+    final status = row['status'];
+    final mine = row['mine'] == true;
+    final upcoming = DateTime.parse(row['starts_at']).isAfter(DateTime.now());
+    final actions = [
+      if (owner && upcoming && status == 'pending') ...[
+        TextButton(
+          onPressed: () => review(row, 'approved'),
+          child: const Text('Setujui'),
+        ),
+        TextButton(
+          onPressed: () => review(row, 'rejected'),
+          child: const Text('Tolak'),
+        ),
+      ],
+      if (upcoming &&
+          (mine && (status == 'pending' || status == 'approved') ||
+              owner && status == 'approved'))
+        TextButton(
+          onPressed: saving
+              ? null
+              : () => mine ? toggleBooking(row) : review(row, 'cancelled'),
+          child: const Text('Batalkan'),
+        ),
+    ];
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              row['facility'],
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            Text(slotTime(row)),
+            if (owner) Text(mine ? 'Pesanan saya' : row['name']),
+            const SizedBox(height: 8),
+            Text(
+              reservationLabels[status] ?? 'Belum diketahui',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            if ((row['reason'] ?? '') != '') Text(row['reason']),
+            if (actions.isNotEmpty) Wrap(children: actions),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget rowCard(RowData row) {
     switch (widget.menu) {
-      case CommunityMenu.guests:
-        return card(
-          row['guest_name'],
-          "${row['purpose']} · ${date(row['visit_date'])}\n${row['arrived'] ? 'Sudah datang' : 'Menunggu kedatangan'}",
-          action: staff && row['arrived'] != true
-              ? IconButton(
-                  tooltip: 'Catat kedatangan',
-                  icon: const Icon(Icons.how_to_reg),
-                  onPressed: saving
-                      ? null
-                      : () => change(
-                          () => service.markArrived(estate.id, row['id']),
-                        ),
-                )
-              : null,
-        );
       case CommunityMenu.dues:
         return DueCard(
           row: row,
           day: billingDay(DateTime.now()),
           confirm: confirmPayment,
         );
+      case CommunityMenu.facilities:
+        return card(row['name'], facilityInfo(row));
+      case CommunityMenu.reservations:
+        return reservation(row);
       case CommunityMenu.booking:
         final mine = row['mine'] == true;
         final booked = row['booked'] == true;
         final started = !DateTime.parse(row['starts_at'])
             .isAfter(DateTime.now());
+        final info = facilityInfo(row);
         return card(
           row['facility'],
-          "${dateTime(row['starts_at'])} – ${dateTime(row['ends_at'])}\n${mine
-              ? 'Pesanan saya'
-              : booked
-              ? 'Sudah dipesan'
-              : started
-              ? 'Sudah dimulai'
-              : 'Tersedia'}",
+          [
+            slotTime(row),
+            if (info.isNotEmpty) info,
+            if (mine && started)
+              row['status'] == 'pending'
+                  ? 'Permintaan kedaluwarsa'
+                  : 'Sedang berlangsung'
+            else if (mine)
+              "Pesanan saya · ${reservationLabels[row['status']] ?? 'Disetujui'}"
+            else if (booked)
+              'Sudah dipesan'
+            else if (started)
+              'Sudah dimulai'
+            else
+              'Tersedia',
+          ].join('\n'),
           action: started || booked && !mine
               ? null
               : TextButton(
@@ -319,33 +424,49 @@ class _CommunityViewState extends State<CommunityView> {
           "${row['village'] ?? ''} · ${row['local_datetime']} (waktu setempat)\nKelembapan ${row['hu']}%",
         );
       case CommunityMenu.notifications:
-        final target = switch (row['topic']) {
-          'reports' => null,
-          'bulletins' => CommunityMenu.announcements,
-          'dues' => CommunityMenu.dues,
-          'visits' => CommunityMenu.guests,
-          'posts' => CommunityMenu.forum,
-          _ => null,
-        };
-        return card(
-          row['message'],
-          dateTime(row['created_at']),
-          action: row['unread'] == true
-              ? const Badge(label: Text('Baru'))
-              : null,
-          onTap: target == null
-              ? null
-              : () => openCommunity(context, estate, target),
+        final fresh = row['unread'] == true;
+        return Card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ListTile(
+                title: Text(row['message']),
+                subtitle: Text(
+                  "${_topics[row['topic']] ?? 'Informasi'} · ${dateTime(row['created_at'])}",
+                ),
+                trailing: fresh ? const Badge(label: Text('Baru')) : null,
+                onTap: () => openAttention(context, estate, row),
+              ),
+              if (fresh)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    icon: const Icon(Icons.done_all),
+                    label: const Text('Tandai dibaca'),
+                    onPressed: saving
+                        ? null
+                        : () => change(
+                            () => service.readOne(estate.id, row['id']),
+                          ),
+                  ),
+                ),
+            ],
+          ),
         );
       default:
         final phone = row['phone'] as String?;
         return card(
           row['title'],
           [
-            row['body'],
+            if ((row['condition'] ?? '') != '') row['condition'],
+            if (widget.menu == CommunityMenu.schedule) pickupSummary(row),
+            row['body'] ?? '',
+            if (widget.menu == CommunityMenu.environment &&
+                row['created_at'] != null)
+              "Diperbarui ${amenityTime(row['created_at'])}",
             if (phone != null && phone.isNotEmpty) phone,
           ].where((s) => s != '').join('\n'),
-          action: phone == null || phone.isEmpty ? null : phoneButton(phone),
+          action: phoneButton(phone),
         );
     }
   }
@@ -373,6 +494,21 @@ class _CommunityViewState extends State<CommunityView> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (menu == CommunityMenu.booking)
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final target in [
+                    CommunityMenu.facilities,
+                    CommunityMenu.reservations,
+                  ])
+                    OutlinedButton.icon(
+                      icon: Icon(target.icon),
+                      label: Text(target.title),
+                      onPressed: () => openCommunity(context, estate, target),
+                    ),
+                ],
+              ),
             if (menu == CommunityMenu.dues && estate.role != 'security')
               OutlinedButton.icon(
                 icon: const Icon(Icons.account_balance_outlined),
@@ -384,14 +520,44 @@ class _CommunityViewState extends State<CommunityView> {
                   ),
                 ),
               ),
-            if (menu == CommunityMenu.notifications)
-              NotificationSettings(sync: service.sync),
-            if (menu == CommunityMenu.guests)
-              FilledButton.icon(
-                onPressed: addGuest,
-                icon: const Icon(Icons.person_add_alt),
-                label: const Text('Daftarkan tamu'),
+            if (menu == CommunityMenu.notifications) ...[
+              ExpansionTile(
+                title: const Text('Pengaturan notifikasi'),
+                children: [NotificationSettings(sync: service.sync)],
               ),
+              TextField(
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search),
+                  hintText: 'Cari notifikasi',
+                ),
+                onChanged: (value) =>
+                    setState(() => search = value.trim().toLowerCase()),
+              ),
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                children: [
+                  DropdownButton<String>(
+                    value: category,
+                    items: [
+                      const DropdownMenuItem(
+                        value: '',
+                        child: Text('Semua kategori'),
+                      ),
+                      for (final name in _topics.values.toSet())
+                        DropdownMenuItem(value: name, child: Text(name)),
+                    ],
+                    onChanged: (value) =>
+                        setState(() => category = value ?? ''),
+                  ),
+                  FilterChip(
+                    label: const Text('Belum dibaca'),
+                    selected: unreadOnly,
+                    onSelected: (value) => setState(() => unreadOnly = value),
+                  ),
+                ],
+              ),
+            ],
             if (widget.thread case final thread?)
               card(thread['title'], thread['body']),
             if (menu == CommunityMenu.forum)
@@ -440,10 +606,29 @@ class _CommunityViewState extends State<CommunityView> {
                         saveReceipt(context, service.client, estate.id, row),
                   );
                 }
+                final isInbox = menu == CommunityMenu.notifications;
+                final selected = !isInbox
+                    ? rows
+                    : rows
+                          .where(
+                            (r) =>
+                                (!unreadOnly || r['unread'] == true) &&
+                                (category.isEmpty ||
+                                    _topics[r['topic']] == category) &&
+                                r['message'].toString().toLowerCase().contains(
+                                  search,
+                                ),
+                          )
+                          .toList();
+                final unread = rows.where((r) => r['unread'] == true).length;
                 return Column(
                   children: [
-                    if (menu == CommunityMenu.notifications &&
-                        rows.any((e) => e['unread'] == true))
+                    if (isInbox)
+                      Text('$unread belum dibaca · Maksimal 100 pesan terbaru'),
+                    if (isInbox &&
+                        search.isEmpty &&
+                        category.isEmpty &&
+                        unread > 0)
                       TextButton.icon(
                         onPressed: saving
                             ? null
@@ -456,7 +641,12 @@ class _CommunityViewState extends State<CommunityView> {
                         icon: const Icon(Icons.done_all),
                         label: const Text('Tandai semua dibaca'),
                       ),
-                    ...rows.map(rowCard),
+                    if (selected.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(16),
+                        child: Text('Tidak ada pesan yang cocok.'),
+                      ),
+                    ...selected.map(rowCard),
                   ],
                 );
               },

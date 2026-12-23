@@ -151,6 +151,10 @@ class GoClient {
         } catch (_) {}
         throw ApiError(msg ?? 'Permintaan gagal.', result.statusCode);
       }
+      if (result.headers['content-type'] == 'image/jpeg' &&
+          path.contains('/service-photos/')) {
+        return result.bodyBytes;
+      }
       if (result.headers['content-type'] == 'application/pdf' &&
           path.endsWith('/receipt')) {
         return result.bodyBytes;

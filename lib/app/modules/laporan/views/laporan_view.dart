@@ -5,6 +5,9 @@ import '../../../../widgets/resident_filters.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import '../../../../widgets/entry_form.dart';
+import '../../../../widgets/complaint_view.dart';
+import '../../../../widgets/finance_view.dart';
+import '../../services/community_view.dart' show openAttention;
 import '../../../../widgets/remote_section.dart';
 import '../../../data/resident_service.dart';
 import '../controllers/laporan_controller.dart';
@@ -16,8 +19,11 @@ Future<void> createReport(BuildContext context, String estate,
   final controller = Get.find<LaporanController>();
   final id = const Uuid().v4();
   bool delivered = false;
+  String? photo;
   final sent =
-      await editEntry(context, title: 'Laporan $selected', fields: const [
+      await editEntry(context, title: 'Laporan $selected',
+          extra: TransferPicker(label: 'foto laporan', update: (v) => photo = v),
+          fields: const [
     EntryField('Judul', maxLength: 120),
     EntryField('Lokasi', maxLength: 200),
     EntryField('Keterangan', lines: 4, maxLength: 3000),
@@ -26,6 +32,7 @@ Future<void> createReport(BuildContext context, String estate,
         id: id,
         estate: estate,
         category: selected,
+        photo: photo,
         title: v[0],
         location: v[1],
         description: v[2]);
@@ -61,6 +68,14 @@ class LaporanView extends GetView<LaporanController> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (estate.role == 'owner')
+                      Wrap(children: [
+                        TextButton.icon(
+                            onPressed: () => openAttention(context, estate, {'topic': 'reports'}),
+                            icon: const Icon(Icons.inbox_outlined),
+                            label: const Text('Laporan warga')),
+                        QualityButton(service: controller.service, estate: estate.id),
+                      ]),
                     _createReportCard(context),
                     SizedBox(height: 25.h),
                     _categorySection(context),
@@ -274,7 +289,8 @@ class LaporanView extends GetView<LaporanController> {
   }
 
   Widget _reportListSection() {
-    final filters = ['Semua', 'Menunggu', 'Diproses', 'Selesai'];
+    final filters = ['Semua', 'Menunggu', 'Diproses', 'Selesai',
+      'Dieskalasikan', 'Diajukan ulang', 'Belum dinilai'];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -343,18 +359,10 @@ class ReportHistory extends StatelessWidget {
                       padding: EdgeInsets.only(bottom: 12.h),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(15.r),
-                        onTap: () => showDialog<void>(
-                            context: context,
-                            builder: (dialog) => AlertDialog(
-                                    title: Text(row['title']),
-                                    content: SingleChildScrollView(
-                                        child: Text(row['description'])),
-                                    actions: [
-                                      TextButton(
-                                          onPressed: () =>
-                                              Navigator.pop(dialog),
-                                          child: const Text('Tutup'))
-                                    ])),
+                        onTap: () async {
+                          await openReport(context, c.service, estate, row);
+                          if (context.mounted) c.invalidate();
+                        },
                         child: _reportCard(row),
                       ))
               ]);
@@ -364,7 +372,7 @@ class ReportHistory extends StatelessWidget {
             return Obx(() {
               final status = c.filter.value;
               return cards(rows
-                  .where((r) => status == 'Semua' || r['status'] == status));
+                  .where((r) => matchesReport(r, status)));
             });
           }));
   Widget _reportCard(RowData row) {
@@ -455,6 +463,7 @@ class ReportHistory extends StatelessWidget {
               ),
             ],
           ),
+          if (row['cycle'] != null) ReportSummary(row: row),
           Padding(
             padding: EdgeInsets.symmetric(vertical: 12.h),
             child: Divider(height: 1, color: Colors.grey.shade200),

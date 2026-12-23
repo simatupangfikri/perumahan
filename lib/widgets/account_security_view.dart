@@ -211,7 +211,7 @@ class _AccountSecurityState extends State<AccountSecurityView> {
 
   List<Widget> preferences(RowData values) => [
         const Text(
-            'Berlaku untuk notifikasi di semua perangkat akun ini. Pesan tetap tersedia di kotak masuk.'),
+            'Berlaku untuk notifikasi di semua perangkat akun ini. Pesan tetap tersedia di kotak masuk. Peringatan darurat selalu aktif.'),
         const SizedBox(height: 12),
         for (final category in AccountSecurity.categories.entries)
           Card(
