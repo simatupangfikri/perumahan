@@ -8,10 +8,10 @@ class MonthPickerWidget extends StatelessWidget {
   final String currentMonth;
 
   const MonthPickerWidget({
-    Key? key,
+    super.key,
     required this.onMonthSelected,
     required this.currentMonth,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {

@@ -22,12 +22,12 @@ class LoginModel {
   }
 
   Map<String, dynamic> toJson() {
-    final Map<String, dynamic> data = Map<String, dynamic>();
-    data['userEmail'] = this.userEmail;
-    data['userRole'] = this.userRole;
-    data['userName'] = this.userName;
-    data['nameUser'] = this.namaUser;
-    data['iat'] = this.iat;
+    final Map<String, dynamic> data = <String, dynamic>{};
+    data['userEmail'] = userEmail;
+    data['userRole'] = userRole;
+    data['userName'] = userName;
+    data['nameUser'] = namaUser;
+    data['iat'] = iat;
     return data;
   }
 }

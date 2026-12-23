@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:get/get_core/src/get_main.dart';
 import 'package:perumahan/app/constant/color_const.dart';
 
 class ElevatedButtonWidget extends StatelessWidget {
@@ -41,7 +40,8 @@ class ElevatedButtonWidget extends StatelessWidget {
       ),
       child: Text(
         text,
-        style: Get.theme.textTheme.titleSmall,
+        style:
+            Get.theme.textTheme.titleSmall?.copyWith(color: ColorConst.white),
       ),
     );
   }

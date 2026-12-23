@@ -1,65 +1,127 @@
-import 'package:firebase_core/firebase_core.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:get/get_navigation/src/root/get_material_app.dart';
-import 'package:permission_handler/permission_handler.dart';
-import 'package:perumahan/app/constant/theme_constant.dart';
-import 'package:perumahan/app/routes/app_pages.dart';
+
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:perumahan/firebase_options.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:get/get.dart';
+import 'app/data/resident_service.dart';
+import 'app/data/local_storage.dart';
 
-void main() async {
+import 'app/constant/theme_constant.dart';
+import 'app/routes/app_pages.dart';
+import 'core/config/api_config.dart';
+
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
-
-  await _requestPermissions();
-
-  runApp(const MyApp());
+  runApp(SessionLoader(client: GoClient(apiBase(), DeviceVault())));
 }
 
-Future<void> _requestPermissions() async {
-  final permissions = [
-    Permission.camera,
-    Permission.storage,
-    Permission.manageExternalStorage,
-  ];
+class SessionLoader extends StatefulWidget {
+  const SessionLoader({super.key, required this.client});
+  final GoClient client;
+  @override
+  State<SessionLoader> createState() => _SessionLoaderState();
+}
 
-  for (final permission in permissions) {
-    final status = await permission.status;
-    if (!status.isGranted) {
-      await permission.request();
-    }
+class _SessionLoaderState extends State<SessionLoader> {
+  late Future<void> restore = widget.client.restore();
+  @override
+  Widget build(BuildContext context) => FutureBuilder<void>(
+      future: restore,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.done &&
+            !snapshot.hasError) {
+          return MyApp(client: widget.client);
+        }
+        final failed = snapshot.connectionState == ConnectionState.done;
+        return MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: Scaffold(
+              body: SafeArea(
+                  child: Center(
+                      child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (failed)
+                const Icon(Icons.lock_clock_outlined,
+                    size: 44, color: Color(0xFF176B55))
+              else
+                const CircularProgressIndicator(color: Color(0xFF176B55)),
+              const SizedBox(height: 16),
+              Text(
+                  failed
+                      ? 'Sesi belum bisa dibuka. Pastikan perangkat sudah dibuka kuncinya, lalu coba lagi.'
+                      : 'Memeriksa sesi…',
+                  textAlign: TextAlign.center),
+              if (failed)
+                TextButton(
+                    onPressed: () => setState(() {
+                          restore = widget.client.restore();
+                        }),
+                    child: const Text('Coba lagi'))
+            ]),
+          )))),
+        );
+      });
+}
+
+class MyApp extends StatefulWidget {
+  const MyApp({super.key, required this.client, this.realtime = true});
+  final GoClient client;
+  final bool realtime;
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+  late final StreamSubscription<bool> subscription;
+  late final String initialRoute;
+  late final LiveSync sync;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    final client = Get.put(widget.client, permanent: true);
+    sync = Get.put(LiveSync(client), permanent: true);
+    initialRoute = client.signedIn ? Routes.home : Routes.login;
+    if (client.signedIn && widget.realtime) sync.start();
+    subscription = client.session.listen((signedIn) {
+      if (signedIn) {
+        if (widget.realtime) sync.start();
+        Get.offAllNamed(Routes.home);
+      } else {
+        sync.signOut();
+        Get.offAllNamed(Routes.login);
+      }
+    });
   }
-}
-
-class MyApp extends StatelessWidget {
-  const MyApp({Key? key}) : super(key: key);
 
   @override
-  Widget build(BuildContext context) {
-    return ScreenUtilInit(
-      designSize: const Size(360, 690),
-      minTextAdapt: true,
-      splitScreenMode: true,
-      builder: (_, child) {
-        return GetMaterialApp(
-          initialRoute: AppPages.INITIAL,
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && widget.realtime) sync.start();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    subscription.cancel();
+    sync.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ScreenUtilInit(
+        designSize: const Size(360, 690),
+        minTextAdapt: true,
+        splitScreenMode: true,
+        builder: (_, child) => GetMaterialApp(
+          initialRoute: initialRoute,
           getPages: AppPages.routes,
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          supportedLocales: const [Locale('en', 'EN'), Locale('id', 'ID')],
+          supportedLocales: const [Locale('id', 'ID'), Locale('en', 'US')],
           debugShowCheckedModeBanner: false,
           theme: lightTheme,
-          // builder: (context, child) {
-          //   return SafeArea(
-          //     bottom: true,
-          //     top: false,
-          //     child: child!,
-          //   );
-          // },
-        );
-      },
-    );
-  }
+        ),
+      );
 }

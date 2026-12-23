@@ -1,0 +1,45 @@
+plugins {
+    id "com.android.application"
+    id "kotlin-android"
+}
+
+android {
+    namespace "com.app.kabar"
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "com.app.perumahan.push"
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName "1.0"
+    }
+
+    flavorDimensions "app"
+    productFlavors {
+        dev { dimension "app"; applicationId "com.app.perumahan.dev.push" }
+        qa { dimension "app"; applicationId "com.app.perumahan.qa.push" }
+        prod { dimension "app" }
+    }
+    signingConfigs {
+        release {
+            def file = rootProject.file("key.properties")
+            if (file.exists()) {
+                def keys = new Properties()
+                file.withInputStream { keys.load(it) }
+                keyAlias keys["keyAlias"]
+                keyPassword keys["keyPassword"]
+                storeFile project(":app").file(keys["storeFile"])
+                storePassword keys["storePassword"]
+            }
+        }
+    }
+    buildTypes {
+        release { signingConfig signingConfigs.release }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+}

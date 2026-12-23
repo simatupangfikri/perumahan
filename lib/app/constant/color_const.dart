@@ -85,7 +85,9 @@ Color getStatusColor(String status) {
     "P4-06",
     "P4-08",
     "P4-10"
-  ].contains(status)) return ColorConst.purpleColorSinkron;
+  ].contains(status)) {
+    return ColorConst.purpleColorSinkron;
+  }
 
   if (["H", "C"].contains(status)) return ColorConst.iconLightBlueColor;
 

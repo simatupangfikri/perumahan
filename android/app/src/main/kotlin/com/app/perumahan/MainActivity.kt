@@ -1,4 +1,178 @@
 package com.app.perumahan
-import io.flutter.embedding.android.FlutterActivity
 
-class MainActivity : FlutterActivity()
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+class MainActivity : FlutterActivity() {
+    private var fileReply: MethodChannel.Result? = null
+    private var receiptBytes: ByteArray? = null
+
+    private fun documentResult(code: Int, result: Int, data: Intent?) {
+        val callback = fileReply ?: return
+        val receipt = receiptBytes
+        fileReply = null
+        receiptBytes = null
+        val uri = data?.data
+        if (result != RESULT_OK || uri == null || uri.scheme != "content") {
+            callback.success(null)
+            return
+        }
+        Thread {
+            try {
+                if (code == 8131 && receipt != null) {
+                    checkNotNull(contentResolver.openOutputStream(uri, "wt")).use { it.write(receipt) }
+                    runOnUiThread { callback.success(true) }
+                } else {
+                    val bytes = java.io.ByteArrayOutputStream()
+                    checkNotNull(contentResolver.openInputStream(uri)).use { input ->
+                        val chunk = ByteArray(16384)
+                        while (true) {
+                            val count = input.read(chunk)
+                            if (count <= 0) break
+                            require(bytes.size() + count <= 2 * 1024 * 1024)
+                            bytes.write(chunk, 0, count)
+                        }
+                    }
+                    runOnUiThread { callback.success(bytes.toByteArray()) }
+                }
+            } catch (_: Exception) {
+                runOnUiThread { callback.error("document", "Periksa file atau lokasi penyimpanan.", null) }
+            }
+        }.start()
+    }
+
+    private val companionPackage get() = "$packageName.push"
+    private var pairing: MethodChannel.Result? = null
+    private fun trustedReceiver() = packageManager.checkSignatures(packageName, companionPackage) == PackageManager.SIGNATURE_MATCH
+
+    @Deprecated("FlutterActivity still forwards activity results via this API")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 8130 || requestCode == 8131) {
+            documentResult(requestCode, resultCode, data)
+        }
+        if (requestCode == 8124) {
+            pairing?.success(resultCode == RESULT_OK)
+            pairing = null
+        }
+    }
+
+    private val channelId = "resident_updates"
+    private var permissionResult: MethodChannel.Result? = null
+    private val notifications get() = getSystemService(NotificationManager::class.java)
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "perumahan/documents")
+            .setMethodCallHandler { call, result ->
+                if (fileReply != null) {
+                    result.error("busy", "Pemilih file masih terbuka.", null)
+                    return@setMethodCallHandler
+                }
+                val export = call.method == "saveReceipt"
+                if (!export && call.method != "pickProof") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val intent = if (export) {
+                    receiptBytes = call.argument<ByteArray>("bytes")
+                    Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/pdf")
+                        .putExtra(Intent.EXTRA_TITLE, "kuitansi-${call.argument<Number>("number")}.pdf")
+                } else {
+                    Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*")
+                        .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/jpeg", "image/png"))
+                }
+                fileReply = result
+                try {
+                    startActivityForResult(intent.addCategory(Intent.CATEGORY_OPENABLE), if (export) 8131 else 8130)
+                } catch (_: RuntimeException) {
+                    fileReply = null
+                    receiptBytes = null
+                    result.error("document", "Pemilih file tidak tersedia.", null)
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "perumahan/notifications")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "available" -> result.success(trustedReceiver())
+                    "pair" -> {
+                        if (!trustedReceiver() || pairing != null) {
+                            result.success(false)
+                        } else {
+                            pairing = result
+                            val launch = Intent().setClassName(companionPackage, "com.app.kabar.ReceiverActivity")
+                                .putExtra("base", call.argument<String>("base"))
+                                .putExtra("secret", call.argument<String>("secret"))
+                                .putExtra("cursor", call.argument<Number>("cursor")!!.toLong())
+                            try {
+                                startActivityForResult(launch, 8124)
+                            } catch (_: RuntimeException) {
+                                pairing = null
+                                result.success(false)
+                            }
+                        }
+                    }
+                    "unpair" -> {
+                        if (trustedReceiver()) {
+                            sendBroadcast(Intent().setClassName(companionPackage, "com.app.kabar.Disconnect"))
+                        }
+                        result.success(true)
+                    }
+                    "enable" -> {
+                        if (permissionResult != null) {
+                            result.success(false)
+                        } else if (Build.VERSION.SDK_INT >= 33 &&
+                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                            permissionResult = result
+                            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 8123)
+                        } else {
+                            result.success(notifications.areNotificationsEnabled())
+                        }
+                    }
+                    "show" -> {
+                        if (!notifications.areNotificationsEnabled()) {
+                            result.success(false)
+                            return@setMethodCallHandler
+                        }
+                        notifications.createNotificationChannel(NotificationChannel(
+                            channelId, "Kabar perumahan", NotificationManager.IMPORTANCE_DEFAULT))
+                        val intent = PendingIntent.getActivity(this, 0,
+                            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                        val alert = Notification.Builder(this, channelId)
+                            .setSmallIcon(R.drawable.ic_notification)
+                            .setContentTitle("Perumahan")
+                            .setContentText(call.argument<String>("message"))
+                            .setVisibility(Notification.VISIBILITY_PRIVATE)
+                            .setAutoCancel(true)
+                            .setContentIntent(intent)
+                            .build()
+                        notifications.notify(call.argument<Number>("id")!!.toInt(), alert)
+                        result.success(true)
+                    }
+                    "clear" -> {
+                        notifications.cancelAll()
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 8123) {
+            permissionResult?.success(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+            permissionResult = null
+        }
+    }
+}

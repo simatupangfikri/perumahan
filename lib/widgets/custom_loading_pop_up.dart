@@ -22,7 +22,7 @@ class CustomLoadingPopUp extends GetxController {
                  CircularProgressIndicator(
                   color: ColorConst.primaryColor,
                 ),
-                 SizedBox(height: 20.0),
+                const SizedBox(height: 20.0),
                 Text(
                   "Loading",
                   style: Theme.of(context).textTheme.labelMedium,

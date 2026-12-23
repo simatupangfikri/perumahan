@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:perumahan/app/constant/color_const.dart';
 
-
 class TextFormFieldWidget extends StatelessWidget {
   const TextFormFieldWidget({
     super.key,
@@ -17,6 +16,10 @@ class TextFormFieldWidget extends StatelessWidget {
     this.onTap,
     this.width,
     this.textAlign = TextAlign.start,
+    this.validator,
+    this.autofillHints,
+    this.textInputAction,
+    this.onFieldSubmitted,
   });
 
   final TextEditingController? controller;
@@ -31,6 +34,10 @@ class TextFormFieldWidget extends StatelessWidget {
   final Function()? onTap;
   final double? width;
   final TextAlign textAlign;
+  final String? Function(String?)? validator;
+  final Iterable<String>? autofillHints;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onFieldSubmitted;
 
   @override
   Widget build(BuildContext context) {
@@ -39,6 +46,10 @@ class TextFormFieldWidget extends StatelessWidget {
       child: SizedBox(
         width: width,
         child: TextFormField(
+          validator: validator,
+          autofillHints: autofillHints,
+          textInputAction: textInputAction,
+          onFieldSubmitted: onFieldSubmitted,
           controller: controller,
           keyboardType: keyboardType,
           obscureText: obscureText,
@@ -53,7 +64,7 @@ class TextFormFieldWidget extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
             ),
             focusedBorder: OutlineInputBorder(
-              borderSide:  BorderSide(
+              borderSide: BorderSide(
                 color: ColorConst.primaryColor,
               ),
               borderRadius: BorderRadius.circular(12),

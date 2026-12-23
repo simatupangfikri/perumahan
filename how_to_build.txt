@@ -1,6 +1,14 @@
+Panduan lengkap dan konfigurasi perangkat ada di README.md.
 
-./build_dev.bat
+Android Emulator (debug)
+flutter run --flavor dev
 
-./build_qa.bat
+Windows Command Prompt (release, perlu kunci penandatanganan)
+set API_BASE_URL=https://perumahan.example/api/v1
+Ganti alamat contoh dengan server Anda, lalu jalankan build_dev.bat, build_qa.bat atau build_prod.bat.
 
-./build_prod.bat
+Kabar Perumahan untuk push Android
+Setelah build Flutter, jalankan di folder android untuk membuat APK kedua dengan flavor dan tanda tangan yang sama.
+Untuk debug dev gunakan gradlew.bat :push:assembleDevDebug
+Untuk release pilih gradlew.bat :push:assembleDevRelease, gradlew.bat :push:assembleQaRelease atau gradlew.bat :push:assembleProdRelease
+Ambil APK dari build\push\outputs\apk di folder proyek. Pasang bersama aplikasi utama dan aktifkan push pada halaman Notifikasi.

@@ -6,13 +6,13 @@ import 'package:get/get.dart';
 class PDFViewPage extends StatelessWidget {
   final String path;
 
-  const PDFViewPage({Key? key, required this.path}) : super(key: key);
+  const PDFViewPage({super.key, required this.path});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Pratinjau PDF'),
+        title: const Text('Pratinjau PDF'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios, size: 16),
           onPressed: () => Get.back(),

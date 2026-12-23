@@ -1,104 +1,91 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_svg/svg.dart';
-
 import 'package:get/get.dart';
-import 'package:perumahan/app/constant/color_const.dart';
-import 'package:perumahan/widgets/elevated_button_widget.dart';
-import 'package:perumahan/widgets/text_form_field_widget.dart';
 
+import '../../../../widgets/text_form_field_widget.dart';
+import '../../../../widgets/elevated_button_widget.dart';
 import '../controllers/login_controller.dart';
 
 class LoginView extends GetView<LoginController> {
   const LoginView({super.key});
+
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: ColorConst.white,
-      body: ListView(
-        padding: EdgeInsets.symmetric(horizontal: 40.h),
-        children: [
-          const SizedBox(
-            height: 150,
-          ),
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Image.asset(
-              "assets/logo.png",
-              scale: 2.5,
-              width: 200,
-              height: 200,
-            ),
-          ),
-          const SizedBox(
-            height: 20,
-          ),
-          TextFormFieldWidget(
-            controller: controller.usernameC,
-            prefix: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: SvgPicture.asset(
-                "assets/icon/user.svg",
-                height: 20,
-                width: 30,
-              ),
-            ),
-            hintText: "Username",
-          ),
-          const SizedBox(
-            height: 16,
-          ),
-          Obx(
-            () {
-              return TextFormFieldWidget(
-                controller: controller.passC,
-                prefix: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: SvgPicture.asset(
-                    "assets/icon/lock.svg",
-                    height: 20,
-                    width: 30,
-                  ),
-                ),
-                suffix: controller.isVisible.value
-                    ? IconButton(
-                        icon: const Icon(Icons.visibility_off),
-                        onPressed: () {
-                          controller.passVisibility();
-                        },
-                      )
-                    : IconButton(
-                        icon: const Icon(Icons.visibility),
-                        onPressed: () {
-                          controller.passVisibility();
-                        },
-                      ),
-                hintText: "Password",
-                keyboardType: TextInputType.visiblePassword,
-                obscureText: controller.isVisible.value ? true : false,
-              );
-            },
-          ),
-          const SizedBox(
-            height: 30,
-          ),
-          Center(
-            child: ElevatedButtonWidget(
-              width: 150,
-              height: 50,
-              text: "Login",
-              onPressed: () {
-                controller.login();
-              },
-            ),
-          ),
-          SizedBox(height: 20),
-          // Text(
-          //   "Version ${dotenv.env['VERSION']}",
-          //   textAlign: TextAlign.center,
-          // ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: Colors.white,
+        body: AutofillGroup(
+            child: Form(
+                key: controller.formKey,
+                child: ListView(
+                  padding: EdgeInsets.symmetric(horizontal: 40.h),
+                  children: [
+                    const SizedBox(height: 150),
+                    Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Image.asset('assets/logo.png',
+                            scale: 2.5, width: 200, height: 200)),
+                    const SizedBox(height: 20),
+                    TextFormFieldWidget(
+                        controller: controller.emailController,
+                        hintText: 'Email',
+                        keyboardType: TextInputType.emailAddress,
+                        autofillHints: const [AutofillHints.username],
+                        textInputAction: TextInputAction.next,
+                        prefix: const Icon(Icons.person),
+                        validator: (v) => GetUtils.isEmail(v?.trim() ?? '')
+                            ? null
+                            : 'Masukkan email yang valid.'),
+                    const SizedBox(height: 16),
+                    Obx(() => TextFormFieldWidget(
+                        controller: controller.passwordController,
+                        hintText: 'Password',
+                        keyboardType: TextInputType.visiblePassword,
+                        obscureText: controller.isVisible.value,
+                        prefix: const Icon(Icons.lock),
+                        suffix: IconButton(
+                            tooltip: controller.isVisible.value
+                                ? 'Tampilkan kata sandi'
+                                : 'Sembunyikan kata sandi',
+                            onPressed: controller.isVisible.toggle,
+                            icon: Icon(controller.isVisible.value
+                                ? Icons.visibility_off
+                                : Icons.visibility)),
+                        autofillHints: const [AutofillHints.password],
+                        onFieldSubmitted: (_) => controller.login(),
+                        validator: (v) => v == null || v.isEmpty
+                            ? 'Masukkan kata sandi.'
+                            : null)),
+                    Obx(() => controller.error.value.isEmpty
+                        ? const SizedBox.shrink()
+                        : Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: Text(controller.error.value,
+                                style: TextStyle(
+                                    color:
+                                        Theme.of(context).colorScheme.error)))),
+                    const SizedBox(height: 20),
+                    Center(
+                        child: Obx(() => SizedBox(
+                            width: 150,
+                            height: 50,
+                            child: ElevatedButtonWidget(
+                                width: 150,
+                                height: 50,
+                                onPressed: controller.isLoading.value
+                                    ? null
+                                    : controller.login,
+                                text: controller.isLoading.value
+                                    ? 'Sedang masuk…'
+                                    : 'Login')))),
+                    TextButton(
+                        onPressed: () => controller.forgot(context),
+                        child: const Text('Lupa kata sandi?')),
+                    const SizedBox(height: 12),
+                    Text(
+                        'Gunakan akun yang diberikan oleh pengelola perumahan.',
+                        textAlign: TextAlign.center,
+                        style:
+                            TextStyle(fontSize: 14.sp, color: Colors.black54)),
+                  ],
+                ))),
+      );
 }

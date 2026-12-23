@@ -1,17 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:perumahan/app/constant/color_const.dart';
 
 ThemeData lightTheme = ThemeData(
-  cupertinoOverrideTheme:
-      MaterialBasedCupertinoThemeData(materialTheme: ThemeData()),
+  colorScheme: ColorScheme.fromSeed(
+    seedColor: const Color(0xFF176B55),
+    primary: const Color(0xFF176B55),
+    secondary: const Color(0xFF176B55),
+    surface: Colors.white,
+    surfaceTint: Colors.transparent,
+  ),
+  cardTheme: CardThemeData(
+    color: Colors.white,
+    elevation: 0,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+  ),
   checkboxTheme: CheckboxThemeData(
     checkColor: WidgetStatePropertyAll(ColorConst.primaryColor),
     fillColor: WidgetStatePropertyAll(ColorConst.white),
     side: BorderSide(color: ColorConst.textBlack),
   ),
-  tabBarTheme: TabBarTheme(
+  tabBarTheme: TabBarThemeData(
       indicatorColor: ColorConst.lightGreen,
       overlayColor: WidgetStatePropertyAll(ColorConst.lightGreen),
       labelStyle:
@@ -21,8 +30,8 @@ ThemeData lightTheme = ThemeData(
   switchTheme: SwitchThemeData(
     overlayColor: WidgetStatePropertyAll(ColorConst.primaryColor),
     trackColor: WidgetStatePropertyAll(ColorConst.lightGreen),
-    trackOutlineColor: WidgetStatePropertyAll(Colors.white),
-    thumbColor: WidgetStatePropertyAll(Colors.white),
+    trackOutlineColor: const WidgetStatePropertyAll(Colors.white),
+    thumbColor: const WidgetStatePropertyAll(Colors.white),
   ),
   appBarTheme: AppBarTheme(
     backgroundColor: ColorConst.white,
@@ -59,7 +68,7 @@ ThemeData lightTheme = ThemeData(
     ),
   ),
   useMaterial3: true,
-  dialogTheme: DialogTheme(
+  dialogTheme: DialogThemeData(
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(10),
     ),
@@ -83,7 +92,7 @@ ThemeData lightTheme = ThemeData(
       style: TextButton.styleFrom(
     foregroundColor: ColorConst.textBluePrimary,
   )),
-  fontFamily: GoogleFonts.roboto().fontFamily,
+  fontFamily: 'Roboto',
   buttonTheme: const ButtonThemeData(textTheme: ButtonTextTheme.normal),
   elevatedButtonTheme: ElevatedButtonThemeData(
     style: ElevatedButton.styleFrom(
@@ -112,7 +121,7 @@ ThemeData lightTheme = ThemeData(
       ),
     ),
   ),
-  scaffoldBackgroundColor: ColorConst.backgroundSoftGrey,
+  scaffoldBackgroundColor: const Color(0xFFF6F8F7),
 );
 
 ThemeData darkTheme = ThemeData(brightness: Brightness.dark);

@@ -1,30 +1,49 @@
-
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:perumahan/app/routes/app_pages.dart';
-import 'package:perumahan/app/services/login_service.dart';
-import 'package:perumahan/widgets/custom_loading_pop_up.dart';
+import '../../../data/go_client.dart';
+import '../../../../widgets/entry_form.dart';
+
+import '../../../services/auth_service.dart';
 
 class LoginController extends GetxController {
-  static const String tag = "LOGIN_CONTROLLER";
-  var isVisible = true.obs;
-  final TextEditingController usernameC = TextEditingController();
-  final TextEditingController passC = TextEditingController();
-  final customLoading = CustomLoadingPopUp();
-  final LoginService _loginService = LoginService();
-  final isLoading = false.obs;
-
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
+  final formKey = GlobalKey<FormState>();
+  final isVisible = true.obs;
+  final isLoading = false.obs;
+  final error = ''.obs;
 
-  @override
-  void onInit() {
-    super.onInit();
+  Future<void> forgot(BuildContext context) async {
+    final saved =
+        await editEntry(context, title: 'Atur ulang kata sandi', fields: [
+      EntryField('Email',
+          value: emailController.text.trim(),
+          validate: (value) =>
+              GetUtils.isEmail(value) ? null : 'Masukkan email yang valid.')
+    ], save: (values) async {
+      await Get.find<GoClient>().post('/auth/forgot', {'email': values.single});
+    });
+    if (saved && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+              'Jika email terdaftar, buka tautan yang dikirim untuk membuat kata sandi baru.')));
+    }
   }
 
-  @override
-  void onReady() {
-    super.onReady();
+  Future<void> login() async {
+    if (isLoading.value || !formKey.currentState!.validate()) return;
+    isLoading.value = true;
+    error.value = '';
+    try {
+      await Get.find<GoClient>().login(
+        email: emailController.text.trim(),
+        password: passwordController.text,
+      );
+    } catch (e) {
+      error.value = appError(e);
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   @override
@@ -32,34 +51,5 @@ class LoginController extends GetxController {
     emailController.dispose();
     passwordController.dispose();
     super.onClose();
-  }
-
-  void passVisibility() {
-    isVisible.value = !isVisible.value;
-  }
-
-  Future<void> login() async {
-    try {
-      isLoading.value = true;
-
-      await _loginService.login(
-        email: emailController.text.trim(),
-        password: passwordController.text.trim(),
-      );
-
-      Get.offAllNamed(Routes.HOME);
-
-      Get.snackbar(
-        "Success",
-        "Login berhasil",
-      );
-    } catch (e) {
-      Get.snackbar(
-        "Error",
-        e.toString(),
-      );
-    } finally {
-      isLoading.value = false;
-    }
   }
 }

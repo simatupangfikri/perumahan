@@ -2,7 +2,13 @@
 setlocal enabledelayedexpansion
 
 echo Building APK for dev...
-call flutter build apk --release --flavor dev -t lib/main.dart --dart-define=FLAVOR=dev
+if /i not "%API_BASE_URL:~0,8%"=="https://" (
+    echo Tetapkan API_BASE_URL HTTPS hingga /api/v1 untuk build release.
+    exit /b 1
+)
+call flutter build apk --release --flavor dev -t lib/main.dart --dart-define=FLAVOR=dev "--dart-define=API_BASE_URL=%API_BASE_URL%"
+if errorlevel 1 exit /b 1
+
 set BUILD_RESULT=%errorlevel%
 echo.
 echo *** Flutter build exit code: %BUILD_RESULT%
@@ -33,13 +39,13 @@ if not exist "%OUTPUT_DIR%" (
 )
 
 echo Copying APK to Documents...
-copy "build\app\outputs\flutter-apk\app-dev-release.apk" "%OUTPUT_DIR%\Sigma N.apk"
+copy "build\app\outputs\flutter-apk\app-dev-release.apk" "%OUTPUT_DIR%\Perumahan Dev.apk"
 
 if %errorlevel% == 0 (
     echo.
     echo ============================================
     echo Builds completed successfully!
-    echo APK saved to: %OUTPUT_DIR%\Sigma N.apk
+    echo APK saved to: %OUTPUT_DIR%\Perumahan Dev.apk
     echo ============================================
 ) else (
     echo.

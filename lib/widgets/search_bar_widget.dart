@@ -33,7 +33,7 @@ class SearchBarWidget extends StatelessWidget {
         textStyle:
             WidgetStatePropertyAll(Theme.of(context).textTheme.bodyMedium),
         shadowColor: const WidgetStatePropertyAll(Colors.transparent),
-        shape: MaterialStatePropertyAll(
+        shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
             side: BorderSide(

@@ -1,16 +1,99 @@
-# perumahan
+# Perumahan Mobile
 
-A new Flutter project.
+Aplikasi Flutter untuk Android dan iOS. Warga dan pengelola memakai [server Go](../perumahan_backend/README.md) dan SQLite yang sama dengan [web Next.js](../perumahan_web/README.md). Flutter mengakses [API v1](../perumahan_backend/API.md), tanpa mengakses berkas database atau menyertakan kunci server dalam aplikasi. Cuaca tetap berasal dari BMKG dan pemutaran kamera memakai alamat yang diatur pengelola.
 
-## Getting Started
+## Menjalankan pengembangan lokal
 
-This project is a starting point for a Flutter application.
+Gunakan Flutter 3.47.6 sesuai `.fvmrc`, SDK Android dengan JDK 17, atau Xcode untuk simulator iOS. Bila memakai FVM, ganti `flutter` dengan `fvm flutter`.
 
-A few resources to get you started if this is your first Flutter project:
+1. Di direktori `perumahan_web` jalankan `make build` setelah dependensi web tersedia, lalu `make demo`. Server di `127.0.0.1:8080` melayani API dan web. Demo memakai `perumahan_backend/data/demo.db`. Pertahankan satu proses server per database.
+2. Buka [portal lokal](http://localhost:8080) untuk membuat akun pengelola dan perumahan. Ikuti tautan verifikasi lokal di `perumahan_backend/data/outbox` pada komputer server. Undang akun penghuni atau petugas dan selesaikan pendaftaran lewat tautannya. Untuk akun dari impor lama, gunakan **Lupa kata sandi?**. Akun yang sudah terdaftar dapat menempel tautan atau kode di **Terima undangan**.
+3. Jalankan `flutter pub get` di direktori ini, lalu pilih target perangkat.
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+| Target | Perintah |
+| --- | --- |
+| Android Emulator standar | `flutter run --flavor dev`. Host bawaan `10.0.2.2` mengarah ke Mac atau PC. |
+| Simulator iOS | `flutter run -d <id-simulator>`. Host bawaan `127.0.0.1`. |
+| Android fisik dengan USB debugging | Jalankan `adb reverse tcp:8080 tcp:8080` lalu `flutter run --flavor dev --dart-define=API_BASE_URL=http://127.0.0.1:8080/api/v1`. |
+| Server HTTPS | `flutter run --flavor dev --dart-define=API_BASE_URL=https://domain-anda/api/v1` |
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Untuk pengujian melalui Wi-Fi, gunakan alamat server yang dapat dijangkau ponsel dan batasi akses jaringan ke perangkat uji. Gunakan data fiktif pada koneksi HTTP. Untuk build distribusi, tetapkan `API_BASE_URL` HTTPS dan siapkan penandatanganan sesuai platform. Contoh Android dengan `flutter build apk --release --flavor prod --dart-define=API_BASE_URL=https://domain-anda/api/v1`. Skrip Windows membaca variabel lingkungan `API_BASE_URL`.
+
+## Phase 9 — Alamat dan penanggung jawab iuran
+
+Setelah masuk, buka **Profil → Alamat Rumah**. Penanda **Penanggung jawab iuran rumah** berlaku untuk tagihan per rumah yang diterbitkan berikutnya, termasuk saat dipilih otomatis. Pengelola mengatur hubungan rumah dan keanggotaan di web. Ketika tersambung, aplikasi memperbarui profil melalui peristiwa `access` dan `houses`.
+
+Pindah rumah tidak mengalihkan tagihan atau kuitansi lama. Penonaktifan akses di satu perumahan menyembunyikan layanan perumahan itu. Akun dan keanggotaan di tempat lain tetap tersedia. Hubungi pengelola untuk mengaktifkan kembali akses.
+
+## Phase 8 — Keuangan dan dokumen
+
+Gunakan backend skema 7. Dari **Iuran → Keuangan perumahan**, penghuni melihat saldo saat ini, arus kas, anggaran dan realisasi per kategori. Pilih bulan atau tahun. Laporan menggunakan WIB dan mengikuti perubahan server saat tersambung. Pengelola mengisi transaksi dan anggaran di web.
+
+- Untuk tagihan per rumah, cek blok dan nomor rumah sebelum membayar. Hanya akun penerima yang melihat tagihan tersebut di antara penghuni.
+- Saat konfirmasi, ketik referensi dan pilih **Lampirkan bukti transfer** bila diperlukan. Gunakan berkas JPG atau PNG maksimal 2 MiB dan 8 megapiksel melalui pemilih berkas perangkat. Di iOS simpan gambar ke File terlebih dahulu. Tutupi informasi pribadi yang tidak relevan. Konfirmasi memerlukan koneksi ke server.
+- Setelah disetujui, tekan **Simpan kuitansi PDF** dan pilih lokasi yang privat. Menutup pemilih hanya membatalkan penyimpanan. Nomor kuitansi tetap sama saat diunduh lagi. Pemilih dokumen memakai integrasi Android dan iOS sehingga aplikasi perlu dibangun ulang setelah pembaruan ini.
+
+## Phase 7 — Iuran dan tunggakan
+
+Buka **Iuran** untuk melihat total tunggakan dan memilih **Semua**, **Tunggakan** atau rentang keterlambatan yang tersedia. Umur tagihan dihitung dalam hari kalender WIB. Pembayaran yang sedang diverifikasi tidak dihitung. Bila referensi ditolak, periksa alasannya lalu gunakan **Konfirmasi** untuk mengirim ulang.
+
+Tagihan berulang ditandai **Iuran bulanan**. Tanggal pengingat terakhir menunjukkan kapan server memasukkan pengingat ke kotak masuk. Untuk mendapat pemberitahuan di ponsel, aktifkan kategori **Iuran warga**, izin notifikasi dan penerima push. Pengelola mengatur jadwal dari web. Aplikasi hanya menampilkan tagihan milik akun yang masuk.
+
+## Keamanan akun
+
+Buka **Profil → Keamanan akun**. Akun yang belum memiliki perumahan juga dapat membuka keamanan dari halaman awal setelah login.
+
+- **Perangkat** menampilkan tiap sesi aktif dan pendaftaran push yang terkait. Sentuh pensil untuk memberi nama, termasuk jika beberapa sesi berasal dari satu ponsel. Pilih satu perangkat lain atau semua perangkat lain, lalu konfirmasi untuk mengakhiri akses dan pendaftaran push terkait. Perangkat yang sedang offline akan meminta login setelah tersambung kembali.
+- **Aktivitas** menampilkan riwayat akses dan perubahan akun yang dicatat sejak server memakai skema 5. Muat halaman berikutnya untuk melihat aktivitas lama.
+- **Notifikasi** mengatur pengumuman, iuran, laporan, kunjungan tamu dan forum di semua perangkat akun, termasuk perubahan dari web. Kotak masuk tetap menyimpan pemberitahuan saat kategori dimatikan. Untuk menerima push, aktifkan juga izin sistem dan pendaftaran pada ponsel.
+
+Gunakan backend dengan [API keamanan akun](../perumahan_backend/API.md#keamanan-akun-dan-perangkat). Masa berlaku sesi tujuh hari. Nama perangkat perlu diatur kembali setelah login baru.
+
+## Sinkronisasi
+
+- Token Bearer disimpan melalui penyimpanan aman perangkat. Aplikasi memeriksa sesi saat dibuka kembali. Perubahan kata sandi mencabut sesi di semua perangkat.
+- Flutter menerima SSE dari `/events` dan memuat ulang data terkait lewat REST. Dasbor web memperbarui laporan, iuran, pengumuman dan informasi perumahan tanpa memuat ulang halaman. Saat aplikasi aktif kembali, Flutter melanjutkan dari posisi terakhir per akun dan server. Jika riwayat tidak lagi tersedia aplikasi membaca kondisi terbaru.
+- Ikon lonceng menampilkan jumlah yang belum dibaca dalam 100 pemberitahuan terbaru di perumahan terpilih. **Tandai semua dibaca** tersinkron antarperangkat. Aktifkan **Notifikasi perangkat** di halaman tersebut untuk meminta izin sistem. Pesan singkat hanya dikirim selama koneksi aplikasi berjalan. Jika sistem menangguhkan atau menutup aplikasi, pembaruan diambil saat aplikasi aktif kembali. Untuk tetap menerima pesan setelah proses aplikasi utama berhenti, aktifkan push sesuai petunjuk berikut.
+- Saat koneksi gagal setelah formulir dibuka, laporan, pendaftaran tamu, topik dan balasan forum masuk antrean lokal yang dilindungi. Maksimum 50 kiriman per akun dan server. Pengiriman ulang memakai ID yang sama. Ketuk indikator kiriman tertunda untuk memeriksa, mencoba lagi atau menghapus kiriman. Keluar dari akun tidak menghapus antreannya. Hanya akun yang sama di server yang sama yang dapat melanjutkannya.
+- Akses pertama ke data, konfirmasi pembayaran, pemesanan fasilitas, perubahan akun dan pencatatan kedatangan membutuhkan server. Tidak ada salinan lengkap data penghuni di perangkat.
+
+## Push saat aplikasi ditutup
+
+Pengiriman aktif setelah pengguna mendaftarkan perangkat. Server Go harus tetap berjalan. Setiap sesi berlaku tujuh hari. Setelah sesi berakhir, login lalu aktifkan push lagi. Logout yang diterima server atau penggantian kata sandi mencabut akses. Gunakan **Notifikasi → Push saat aplikasi ditutup** untuk mengaktifkan atau mencabut pendaftaran saat terhubung. Selama opsi ini aktif, aplikasi menghindari notifikasi lokal ganda dan tetap memperbarui tampilan melalui sinkronisasi biasa.
+
+### Android 8 atau lebih baru
+
+Pasang dua APK dengan flavor dan sertifikat penandatanganan yang sama. **Kabar Perumahan** adalah aplikasi pendamping yang menjaga koneksi langsung ke Go. Penerima memakai izin terpisah, menyimpan rahasia dengan Android Keystore dan menampilkan pesan ringkas seperti *Pengumuman baru*. Data lengkap tetap di aplikasi utama. Penerima memakai data dan baterai serta menampilkan status koneksi yang bisa dihentikan pengguna.
+
+Dari direktori `perumahan`, untuk emulator standar dengan server demo di komputer jalankan
+
+```sh
+flutter build apk --flavor dev --debug
+(cd android && ./gradlew :push:assembleDevDebug)
+adb install -r build/app/outputs/flutter-apk/app-dev-debug.apk
+adb install -r build/push/outputs/apk/dev/debug/push-dev-debug.apk
+```
+
+Untuk ponsel uji lewat USB, jalankan `adb reverse tcp:8080 tcp:8080` dan tambahkan `--dart-define=API_BASE_URL=http://127.0.0.1:8080/api/v1` ke perintah build aplikasi utama. Pertahankan koneksi USB. Penerima memakai alamat dari aplikasi utama. Untuk pemakaian mandiri, tetapkan URL HTTPS yang dapat dijangkau ponsel. Gunakan `--flavor prod --release` untuk aplikasi utama dan `:push:assembleProdRelease` untuk penerima. Siapkan `android/key.properties` dan periksa kedua sertifikat distribusi. Untuk Google Play, deklarasikan dan jelaskan penggunaan [foreground service specialUse](https://developer.android.com/develop/background-work/services/fgs/service-types) di Play Console sebelum distribusi.
+
+1. Masuk ke Perumahan, ketuk lonceng dan nyalakan **Push saat aplikasi ditutup**. Pilih **Aktifkan penerima** di Kabar Perumahan. Izinkan notifikasi jika diminta.
+2. Pastikan status **Terhubung ke server** muncul. Tutup Perumahan. Untuk pengujian debug, gunakan `adb shell am force-stop com.app.perumahan.dev`. Buat pengumuman di web dari akun pengelola di perumahan yang sama. Periksa panel notifikasi. `adb shell pidof com.app.perumahan.dev` semestinya tidak mencetak PID sampai aplikasi dibuka kembali.
+3. Jika koneksi terputus, penerima mencoba kembali dan melanjutkan pesan yang belum dibaca sejak posisi terakhir. Penghematan baterai dapat menunda pengiriman. Setelah reboot atau jika sistem menghentikan penerima, buka Kabar Perumahan dan pilih **Sambungkan kembali**. Jika memilih **Hentikan** atau menghapus data penerima, matikan lalu nyalakan ulang opsi push di Perumahan untuk memasangkan ulang. Status pendaftaran di aplikasi utama menunjukkan catatan server. Periksa notifikasi Kabar Perumahan untuk melihat status koneksi saat ini.
+
+### iPhone
+
+Gunakan Apple Push Notification service (APNs). Tidak perlu aplikasi pendamping. Aktifkan kapabilitas **Push Notifications** di Apple Developer untuk App ID dan pastikan target Runner memakai tim, bundle ID dan profil dengan entitlement `aps-environment`. Debug menggunakan development dan server sandbox. Profile dan Release menggunakan production dengan profil distribusi yang sesuai. Cocokkan dengan [konfigurasi APNs di server](../perumahan_backend/README.md#push-mobile).
+
+Bangun aplikasi dengan `API_BASE_URL` HTTPS yang bisa diakses iPhone. Aktifkan push dari halaman notifikasi, izinkan pemberitahuan, lalu tutup aplikasi dan kirim pengumuman dari web. Uji pengiriman nyata pada iPhone dengan provisioning yang sesuai. Build simulator dan pengujian penyedia tiruan hanya memvalidasi integrasi kode. Pengiriman bergantung pada APNs, izin, konektivitas dan pengaturan iOS. Setelah pengguna menghentikan paksa aplikasi, buka kembali untuk memulihkan registrasi bila perlu.
+
+## Pengujian
+
+```sh
+flutter analyze
+(cd ../perumahan_backend && make build)
+GO_TEST_BINARY="$PWD/../perumahan_backend/perumahan" flutter test
+```
+
+Variabel `GO_TEST_BINARY` mengaktifkan pengujian Flutter ke server Go baru di port loopback acak dengan database dan email sementara. Tanpa variabel ini hanya pengujian unit dan widget yang berjalan.
+
+Uji manual memakai dua sesi dengan perumahan sama. Buat pengumuman di web saat kotak notifikasi mobile terbuka. Kirim laporan dari ponsel, ubah status di web dan periksa riwayat di ponsel. Terakhir putus jaringan, simpan satu laporan, lalu sambungkan kembali dan pastikan hanya ada satu laporan baru.
