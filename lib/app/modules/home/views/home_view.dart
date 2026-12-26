@@ -177,9 +177,10 @@ class _DashboardState extends State<_Dashboard> {
   static const primaryColor = Color(0xFF176B55);
   final pickupRefresh = AmenityRefresh();
   Future<List<RowData>> loadPickups() => pickupRefresh.watch(
-      load('jadwal'), () => setState(() {
-        pickups = loadPickups();
-      }));
+      load('jadwal'),
+      () => setState(() {
+            pickups = loadPickups();
+          }));
 
   Future<List<RowData>> load(String kind) =>
       Get.find<ResidentService>().bulletins(widget.estate.id, kind);
@@ -195,12 +196,13 @@ class _DashboardState extends State<_Dashboard> {
       });
     }
   }
+
   late final StreamSubscription<Changes> subscription;
   @override
   void initState() {
     super.initState();
-    refreshPriorities = Timer.periodic(
-        const Duration(minutes: 1), (_) => reloadPriorities());
+    refreshPriorities =
+        Timer.periodic(const Duration(minutes: 1), (_) => reloadPriorities());
     subscription = service.sync.updates.listen((changes) {
       if (!mounted) return;
       if (changes.priorities(widget.estate.id)) reloadPriorities();
@@ -277,6 +279,33 @@ class _DashboardState extends State<_Dashboard> {
                   'Berbagai kemudahan untuk penghuni',
                 ),
                 SizedBox(height: 15.h),
+                ListTile(
+                    leading: const Icon(Icons.room_service_outlined),
+                    title: const Text('Layanan perumahan'),
+                    subtitle: const Text(
+                        'Paket, agenda, lingkungan dan layanan lain'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => openDesk(context, widget.estate)),
+                if (widget.estate.role != 'security')
+                  ListTile(
+                      leading: const Icon(Icons.description_outlined),
+                      title: const Text('Surat warga'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => openLetters(context, widget.estate)),
+                if (widget.estate.canSeeDues)
+                  ListTile(
+                      leading: const Icon(Icons.account_balance_outlined),
+                      title: const Text('Rekonsiliasi dan tutup buku'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => openBook(context, widget.estate)),
+                if (widget.estate.canSeeDues)
+                  ListTile(
+                      leading: const Icon(Icons.fact_check_outlined),
+                      title: Text(widget.estate.duty == 'auditor'
+                          ? 'Periksa iuran warga'
+                          : 'Verifikasi iuran warga'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => openPaymentList(context, widget.estate)),
                 _residentServices(),
                 SizedBox(height: 25.h),
 

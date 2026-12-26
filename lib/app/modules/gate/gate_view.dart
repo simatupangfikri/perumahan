@@ -52,6 +52,7 @@ class GateView extends StatefulWidget {
 class _GateViewState extends State<GateView> {
   Estate get estate => widget.estate;
   bool get owner => estate.role == 'owner';
+  bool get coordinator => estate.duty == "coordinator";
   bool get staff => owner || estate.role == 'security';
   late final service = Get.find<ResidentService>();
   late final gate = GateService(service, estate.id);
@@ -65,7 +66,9 @@ class _GateViewState extends State<GateView> {
   void initState() {
     super.initState();
     clock = Timer.periodic(const Duration(minutes: 1), (_) {
-      if (mounted && topic == 'shifts' && ModalRoute.of(context)?.isCurrent == true) {
+      if (mounted &&
+          topic == 'shifts' &&
+          ModalRoute.of(context)?.isCurrent == true) {
         reload();
       }
     });
@@ -389,10 +392,13 @@ class _GateViewState extends State<GateView> {
           ],
           [
             if (!finished && !cancelled && v['status'] != 'missed') ...[
-              if (owner && !started)
+              if ((owner || coordinator) && !started)
                 act('cancel', 'Batalkan piket', 'Alasan pembatalan'),
-              if (!owner && v['status'] == 'ready') act('start', 'Mulai piket'),
-              if (!owner && started)
+              if (!owner &&
+                  (!coordinator || v['mine'] == true) &&
+                  v['status'] == 'ready')
+                act('start', 'Mulai piket'),
+              if (!owner && (!coordinator || v['mine'] == true) && started)
                 act('finish', 'Akhiri piket', 'Catatan serah terima'),
             ],
           ],
@@ -403,7 +409,7 @@ class _GateViewState extends State<GateView> {
             own = v['own'] == true;
         final phone = v['phone'] as String;
         return record(
-          '${v["category"]} · ${closed ? (answered ? "Selesai" : "Dibatalkan") : (answered ? "Direspons" : "Menunggu respons")}',
+          '${v["category"]} · ${closed ? (answered ? "Selesai" : "Dibatalkan") : (answered ? "Direspons" : "Diterima server · Menunggu respons")}',
           [
             v['location'],
             '${v["name"]} · ${_time(v["created_at"])}',
@@ -500,7 +506,7 @@ class _GateViewState extends State<GateView> {
                     onPressed: () => register(guest: false),
                     child: const Text('Tambah kendaraan'),
                   ),
-                if (topic == 'shifts' && owner)
+                if (topic == 'shifts' && (owner || coordinator))
                   FilledButton(
                     onPressed: schedule,
                     child: const Text('Tambah piket'),

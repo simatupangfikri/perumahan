@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
     <key>NSCameraUsageDescription</key>
-    <string>Ambil foto kode QR tamu untuk pemeriksaan di gerbang.</string>
+    <string>Ambil foto QR tamu di gerbang atau QR koneksi server saat pengujian.</string>
     <key>NSPhotoLibraryUsageDescription</key>
-    <string>Pilih gambar QR tamu untuk diperiksa di perangkat.</string>
+    <string>Pilih gambar QR tamu atau QR koneksi server untuk diperiksa di perangkat.</string>
     <key>NSLocalNetworkUsageDescription</key>
     <string>Hubungkan aplikasi ke server Perumahan di jaringan lokal.</string>
     <key>NSAppTransportSecurity</key>

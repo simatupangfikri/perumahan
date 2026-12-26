@@ -16,9 +16,11 @@ class MaintenanceView extends StatefulWidget {
     super.key,
     required this.service,
     required this.estate,
+    this.record,
   });
   final ResidentService service;
   final Estate estate;
+  final String? record;
   @override
   State<MaintenanceView> createState() => _MaintenanceState();
 }
@@ -262,6 +264,9 @@ class _MaintenanceState extends State<MaintenanceView> {
     final rows = workRows(data, directory ? 'providers' : key)
         .where(
           (r) =>
+              (key != 'tickets' ||
+                  widget.record == null ||
+                  r['id'] == widget.record) &&
               (!directory || r['kind'] == key) &&
               (key != 'tickets' || status == '' || status == r['status']) &&
               [

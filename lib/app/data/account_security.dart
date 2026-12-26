@@ -15,6 +15,10 @@ class AccountSecurity {
     'posts': 'Forum warga',
   };
   Future<List<RowData>> devices() => api.rows('/me/devices');
+  Future<void> probe(String id) async {
+    await api.request('POST', '/me/devices/${segment(id)}/test', {});
+  }
+
   Future<void> rename(String id, String nickname) async {
     await api
         .request('PUT', '/me/devices/${segment(id)}', {'nickname': nickname});

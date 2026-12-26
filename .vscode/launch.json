@@ -10,6 +10,17 @@
       "toolArgs": ["--flavor", "dev"]
     },
     {
+      "name": "PERUMAHAN DEV (Genymotion)",
+      "request": "launch",
+      "type": "dart",
+      "flutterMode": "debug",
+      "program": "lib/main.dart",
+      "toolArgs": [
+        "--flavor", "dev",
+        "--dart-define=API_BASE_URL=http://10.0.3.2:8080/api/v1"
+      ]
+    },
+    {
       "name": "PERUMAHAN (iOS)",
       "request": "launch",
       "type": "dart",

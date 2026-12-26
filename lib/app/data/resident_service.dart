@@ -7,6 +7,7 @@ class Estate {
   Estate(RowData membership, List<RowData> occupants)
       : id = membership['residential_id'] as String,
         role = membership['role'] as String,
+        duty = membership['duty'] as String? ?? '',
         details = membership['residentials'] as RowData? ?? {},
         houses = [
           for (final occupant in occupants)
@@ -17,6 +18,9 @@ class Estate {
 
   final String id;
   final String role;
+  final String duty;
+  bool get canSeeDues =>
+      role == "owner" || duty == "treasurer" || duty == "auditor";
   final RowData details;
   final List<RowData> houses;
 

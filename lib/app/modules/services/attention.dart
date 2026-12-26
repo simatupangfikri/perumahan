@@ -11,6 +11,8 @@ const _topics = {
   'maintenance': 'Tiket',
   'bulletins': 'Informasi',
   'posts': 'Forum',
+  'letters': 'Surat warga',
+  'desk': 'Layanan',
 };
 const _levels = {
   'emergency': 'Darurat',
@@ -26,6 +28,19 @@ final _rupiah = NumberFormat.currency(
 
 void openAttention(BuildContext context, Estate estate, RowData row) {
   final topic = row['topic'];
+  final record = (topic == 'dues' || topic == 'maintenance') &&
+          row['section'] is String &&
+          (row['section'] as String).isNotEmpty
+      ? row['section'] as String
+      : null;
+  if (topic == 'desk') {
+    openDesk(context, estate, row['section'] as String?);
+    return;
+  }
+  if (topic == 'letters') {
+    openLetters(context, estate);
+    return;
+  }
   if (_topics[topic] == 'Keamanan') {
     openGate(context, estate, topic);
     return;
@@ -35,8 +50,8 @@ void openAttention(BuildContext context, Estate estate, RowData row) {
       (topic == 'dues' || topic == 'reports')) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            _ManagementList(estate: estate, topic: topic, kind: row['kind']),
+        builder: (_) => _ManagementList(
+            estate: estate, topic: topic, kind: row['kind'], record: record),
       ),
     );
     return;
@@ -44,27 +59,26 @@ void openAttention(BuildContext context, Estate estate, RowData row) {
   if (topic == 'reports') {
     final home = Get.find<HomeController>();
     home.selectedEstate.value = estate.id;
-    Get.find<LaporanController>().filter.value = row['kind'] == 'rate'
-        ? 'Belum dinilai'
-        : 'Semua';
+    Get.find<LaporanController>().filter.value =
+        row['kind'] == 'rate' ? 'Belum dinilai' : 'Semua';
     home.selectedIndex.value = 1;
     Navigator.of(context).popUntil((route) => route.isFirst);
     return;
   }
   final menu = switch (topic) {
     'bulletins' => switch (row['section']) {
-      'jadwal' => CommunityMenu.schedule,
-      'kontak' => CommunityMenu.contacts,
-      'lingkungan' => CommunityMenu.environment,
-      _ => CommunityMenu.announcements,
-    },
+        'jadwal' => CommunityMenu.schedule,
+        'kontak' => CommunityMenu.contacts,
+        'lingkungan' => CommunityMenu.environment,
+        _ => CommunityMenu.announcements,
+      },
     'reservations' => CommunityMenu.reservations,
     'maintenance' => CommunityMenu.maintenance,
     'dues' => CommunityMenu.dues,
     'posts' => CommunityMenu.forum,
     _ => null,
   };
-  if (menu != null) openCommunity(context, estate, menu);
+  if (menu != null) openCommunity(context, estate, menu, record: record);
 }
 
 class PriorityPanel extends StatefulWidget {
@@ -118,63 +132,66 @@ class _PriorityPanelState extends State<PriorityPanel> {
 
   @override
   Widget build(BuildContext context) => Card(
-    margin: EdgeInsets.zero,
-    color: Colors.white,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
-            child: Text(
-              'Prioritas',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-            ),
-          ),
-          FutureBuilder<List<RowData>>(
-            future: widget.future,
-            builder: (context, snapshot) {
-              if (snapshot.hasError) {
-                return TextButton(
-                  onPressed: widget.retry,
-                  child: const Text('Prioritas gagal dimuat. Coba lagi'),
-                );
-              }
-              final rows = snapshot.data;
-              if (rows == null) return const LinearProgressIndicator();
-              if (rows.isEmpty) {
-                return const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 6, 16, 0),
-                  child: Text('Tidak ada yang perlu ditindaklanjuti saat ini.'),
-                );
-              }
-              return Column(
-                children: [
-                  ...rows.take(expanded ? rows.length : 3).map(entry),
-                  if (rows.length > 3)
-                    TextButton(
-                      onPressed: () => setState(() => expanded = !expanded),
+        margin: EdgeInsets.zero,
+        color: Colors.white,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: Text(
+                  'Prioritas',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                ),
+              ),
+              FutureBuilder<List<RowData>>(
+                future: widget.future,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return TextButton(
+                      onPressed: widget.retry,
+                      child: const Text('Prioritas gagal dimuat. Coba lagi'),
+                    );
+                  }
+                  final rows = snapshot.data;
+                  if (rows == null) return const LinearProgressIndicator();
+                  if (rows.isEmpty) {
+                    return const Padding(
+                      padding: EdgeInsets.fromLTRB(16, 6, 16, 0),
                       child: Text(
-                        expanded
-                            ? 'Ringkas prioritas'
-                            : 'Lihat ${rows.length - 3} kelompok lainnya',
-                      ),
-                    ),
-                ],
-              );
-            },
+                          'Tidak ada yang perlu ditindaklanjuti saat ini.'),
+                    );
+                  }
+                  return Column(
+                    children: [
+                      ...rows.take(expanded ? rows.length : 3).map(entry),
+                      if (rows.length > 3)
+                        TextButton(
+                          onPressed: () => setState(() => expanded = !expanded),
+                          child: Text(
+                            expanded
+                                ? 'Ringkas prioritas'
+                                : 'Lihat ${rows.length - 3} kelompok lainnya',
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ],
           ),
-        ],
-      ),
-    ),
-  );
+        ),
+      );
 }
 
 // The normal mobile reports and dues views are personal. A manager's board
 // needs the estate-wide records, including other residents' pending items.
 class _ManagementList extends StatefulWidget {
-  const _ManagementList({required this.estate, required this.topic, this.kind});
+  const _ManagementList(
+      {required this.estate, required this.topic, this.kind, this.record});
+  final String? record;
   final Estate estate;
   final String topic;
   final String? kind;
@@ -188,11 +205,11 @@ class _ManagementState extends State<_ManagementList> {
   late Future<List<RowData>> data = load();
   bool get dues => widget.topic == 'dues';
   Future<List<RowData>> load() => service.client.rows(
-    '${estatePath(widget.estate.id)}/management/${widget.topic}',
-  );
+        '${estatePath(widget.estate.id)}/management/${widget.topic}',
+      );
   void reload() => setState(() {
-    data = load();
-  });
+        data = load();
+      });
   @override
   void initState() {
     super.initState();
@@ -222,6 +239,7 @@ class _ManagementState extends State<_ManagementList> {
           row['status'] ==
               (widget.kind == 'reports_new' ? 'Menunggu' : 'Diproses');
     }
+    if (widget.record != null) return row['id'] == widget.record;
     if (widget.kind == null) return true;
     if (row['paid_at'] != null) return false;
     if (widget.kind == 'verify') return row['due_confirmations'] != null;
@@ -239,85 +257,97 @@ class _ManagementState extends State<_ManagementList> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(dues ? 'Iuran warga' : 'Laporan warga'),
-      actions: [
-        IconButton(
-          onPressed: reload,
-          tooltip: 'Muat ulang',
-          icon: const Icon(Icons.refresh),
+        appBar: AppBar(
+          title: Text(dues ? 'Iuran warga' : 'Laporan warga'),
+          actions: [
+            IconButton(
+              onPressed: reload,
+              tooltip: 'Muat ulang',
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
         ),
-      ],
-    ),
-    body: SafeArea(
-      child: RemoteSection(
-        future: data,
-        retry: reload,
-        builder: (all) {
-          final rows = all.where(matches).toList();
-          return ListView.builder(
-            padding: const EdgeInsets.all(14),
-            itemCount: rows.length + 1,
-            itemBuilder: (context, i) {
-              if (i == 0) {
-                return Column(
-                  children: [
-                    Text('${widget.estate.name} · ${rows.length} entri'),
-                    if (!dues)
-                      QualityButton(service: service, estate: widget.estate.id),
-                    TextButton.icon(
-                      onPressed: () => openLink(
-                        context,
-                        service.client.base
-                            .resolve(dues ? '/iuran/' : '/laporan/')
-                            .replace(
-                              queryParameters: {
-                                'estate': widget.estate.id,
-                                if (widget.kind != null) 'focus': widget.kind!,
-                              },
+        body: SafeArea(
+          child: RemoteSection(
+            future: data,
+            retry: reload,
+            builder: (all) {
+              final rows = all.where(matches).toList();
+              return ListView.builder(
+                padding: const EdgeInsets.all(14),
+                itemCount: rows.length + 1,
+                itemBuilder: (context, i) {
+                  if (i == 0) {
+                    return Column(
+                      children: [
+                        Text('${widget.estate.name} · ${rows.length} entri'),
+                        if (!dues)
+                          QualityButton(
+                              service: service, estate: widget.estate.id),
+                        if (!dues || widget.estate.role == 'owner')
+                          TextButton.icon(
+                            onPressed: () => openLink(
+                              context,
+                              service.client.base
+                                  .resolve(dues ? '/iuran/' : '/laporan/')
+                                  .replace(
+                                queryParameters: {
+                                  'estate': widget.estate.id,
+                                  if (widget.kind != null)
+                                    'focus': widget.kind!,
+                                },
+                              ),
                             ),
-                      ),
-                      icon: const Icon(Icons.open_in_new),
-                      label: const Text('Tindak lanjuti di portal web'),
+                            icon: const Icon(Icons.open_in_new),
+                            label: const Text('Tindak lanjuti di portal web'),
+                          ),
+                      ],
+                    );
+                  }
+                  final row = rows[i - 1];
+                  return Card(
+                    child: ListTile(
+                      onTap: dues
+                          ? () async {
+                              await Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                      builder: (_) => PaymentReview(
+                                          estate: widget.estate,
+                                          row: row,
+                                          service: service)));
+                              if (mounted) reload();
+                            }
+                          : () async {
+                              await openReport(
+                                context,
+                                service,
+                                widget.estate.id,
+                                row,
+                                owner: true,
+                              );
+                              if (mounted) reload();
+                            },
+                      title: Text(row['title']),
+                      subtitle: dues
+                          ? Text(
+                              "${row['name']} · ${_rupiah.format(row['amount'])}\n${dueStatus(row)} · ${row['due_date']}",
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  "${row['reporter']} · ${row['location']} · ${row['status']}\n${row['description']}",
+                                ),
+                                if (row['cycle'] != null)
+                                  ReportSummary(row: row),
+                              ],
+                            ),
                     ),
-                  ],
-                );
-              }
-              final row = rows[i - 1];
-              return Card(
-                child: ListTile(
-                  onTap: dues
-                      ? null
-                      : () async {
-                          await openReport(
-                            context,
-                            service,
-                            widget.estate.id,
-                            row,
-                            owner: true,
-                          );
-                          if (mounted) reload();
-                        },
-                  title: Text(row['title']),
-                  subtitle: dues
-                      ? Text(
-                          "${row['name']} · ${_rupiah.format(row['amount'])}\n${dueStatus(row)} · ${row['due_date']}",
-                        )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              "${row['reporter']} · ${row['location']} · ${row['status']}\n${row['description']}",
-                            ),
-                            if (row['cycle'] != null) ReportSummary(row: row),
-                          ],
-                        ),
-                ),
+                  );
+                },
               );
             },
-          );
-        },
-      ),
-    ),
-  );
+          ),
+        ),
+      );
 }

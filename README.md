@@ -2,6 +2,26 @@
 
 Aplikasi Flutter untuk Android dan iOS. Warga dan pengelola memakai [server Go](../perumahan_backend/README.md) dan SQLite yang sama dengan [web Next.js](../perumahan_web/README.md). Flutter mengakses [API v1](../perumahan_backend/API.md), tanpa mengakses berkas database atau menyertakan kunci server dalam aplikasi. Cuaca tetap berasal dari BMKG dan pemutaran kamera memakai alamat yang diatur pengelola.
 
+## Phase 16
+
+Gunakan API skema 19 dan [panduan operator](../perumahan_web/PHASE-16.md). Aktifkan autentikator dari Keamanan akun. Simpan delapan kode pemulihan secara pribadi. Layar masuk juga menerima tautan email lewat **Verifikasi email** atau **Pakai tautan reset**. Jika alamat portal di Mac berbeda dari alamat emulator, salin 64 karakter kode dari tautan. Aplikasi hanya menghubungi API yang dipilih.
+
+Buka **Layanan perumahan** dari beranda untuk melihat pilihan sesuai peran. Warga dapat menemukan kode paket, memilih usulan per rumah, memantau saldo dan membuka pesan laporan. **Surat warga** menangani permohonan dan PDF. Pengurus yang berhak dapat membuka **Rekonsiliasi dan tutup buku**, menempel CSV atau memeriksa pengeluaran. Simpan perubahan sensitif saat terhubung. Antrean luring tetap terbatas pada jenis kiriman yang didukung sebelumnya.
+
+Setelah membuka **Kontak darurat** dalam keadaan tersambung, daftar terakhir dapat dipakai selama 30 hari jika jaringan terputus dan sesi masih tersedia. Waktu simpan ditampilkan pada daftar. Salinan di penyimpanan aman dipisah per akun, API dan perumahan lalu dibersihkan saat keluar. Uji push di **Perangkat aktif** memerlukan pendaftaran penerima. Setelah sesi berakhir, masuk kembali dan aktifkan push lagi.
+
+## Perbaikan setelah audit
+
+Gunakan [API skema 19](../perumahan_backend/OPERATIONS.md). Pemilik memberi tugas pada anggota aktif dari web. Di beranda Flutter, pemilik dan bendahara dapat memilih **Verifikasi iuran warga**. Ketuk tagihan untuk melihat bukti, referensi, serta pilihan menyetujui atau menolak dengan alasan. Kuitansi PDF tersedia setelah lunas. Pemeriksa memiliki akses baca. Tagihan sendiri memerlukan pengurus lain. Jika seseorang sudah memutuskan lebih dahulu, kembali ke daftar agar data diperbarui.
+
+Pada notifikasi, gunakan **Lebih lama** atau **Lebih baru** untuk berpindah halaman. Filter berlaku untuk halaman yang ditampilkan. Saat koneksi putus, periksa status kiriman dalam antrean sebelum mengganti server. Permintaan SOS dan keputusan pembayaran selalu membutuhkan koneksi langsung.
+
+## Phase 15 · Koneksi Server Manager
+
+Jika [Server Manager](../perumahan_server/README.md) sudah mengelola demo, jangan jalankan `make demo` kedua. Pada build debug, keluar dari akun, buka **Koneksi server** di halaman login dan foto QR dari menu **Koneksi** di Mac. Pilih Wi-Fi untuk ponsel fisik atau Genymotion untuk emulator tersebut. Alamat juga bisa ditempel manual. Periksa alamat, ketuk **Uji dan simpan alamat**, lalu login kembali. Gunakan data demo di jaringan pribadi.
+
+Pilihan disimpan per alamat bawaan build. Sesi dan antrean lokal terpisah per alamat. Kirim perubahan tertunda sebelum berganti server. Jika IP berubah, perbarui alamat dengan QR terbaru atau gunakan nama Bonjour pada perangkat yang mendukungnya. Build distribusi tetap memakai HTTPS yang ditetapkan saat build.
+
 ## Phase 14 — Pengaduan dan evaluasi
 
 Gunakan [backend skema 13](../perumahan_backend/OPERATIONS.md). Dari **Laporan**, pilih kategori dan lampirkan foto JPG/PNG opsional hingga 2 MB dan 8 megapiksel. Pengiriman awal saat offline masuk antrean bersama foto. Tenggat mulai dihitung saat Go menerima laporan. Tindakan lainnya membutuhkan koneksi.
@@ -21,6 +41,7 @@ Gunakan Flutter 3.47.6 sesuai `.fvmrc`, SDK Android dengan JDK 17, atau Xcode un
 | Target | Perintah |
 | --- | --- |
 | Android Emulator standar | `flutter run --flavor dev`. Host bawaan `10.0.2.2` mengarah ke Mac atau PC. |
+| Genymotion lokal | Pilih **PERUMAHAN DEV (Genymotion)** di VS Code atau jalankan `.fvm/flutter_sdk/bin/flutter run --flavor dev --dart-define=API_BASE_URL=http://10.0.3.2:8080/api/v1` dari folder Flutter. Hentikan proses Flutter sebelumnya dan jalankan ulang saat mengganti alamat API. |
 | Simulator iOS | `flutter run -d <id-simulator>`. Host bawaan `127.0.0.1`. |
 | Android fisik dengan USB debugging | Jalankan `adb reverse tcp:8080 tcp:8080` lalu `flutter run --flavor dev --dart-define=API_BASE_URL=http://127.0.0.1:8080/api/v1`. |
 | Server HTTPS | `flutter run --flavor dev --dart-define=API_BASE_URL=https://domain-anda/api/v1` |

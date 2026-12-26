@@ -1,17 +1,50 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../data/go_client.dart';
+import '../../../data/email_link.dart';
 import '../../../../widgets/entry_form.dart';
 
 import '../../../services/auth_service.dart';
 
 class LoginController extends GetxController {
   final emailController = TextEditingController();
+  final needsCode = false.obs;
+  final otp = TextEditingController();
   final passwordController = TextEditingController();
   final formKey = GlobalKey<FormState>();
   final isVisible = true.obs;
   final isLoading = false.obs;
   final error = ''.obs;
+
+  Future<void> emailLink(BuildContext context, bool reset) async {
+    final api = Get.find<GoClient>();
+    final done = await editEntry(context,
+        title: reset ? 'Buat kata sandi baru' : 'Verifikasi email',
+        fields: [
+          const EntryField('Tempel tautan atau kode email',
+              password: true, maxLength: 2048),
+          if (reset) ...[
+            const EntryField('Kata sandi baru', password: true, maxLength: 72),
+            const EntryField('Ulangi kata sandi baru',
+                password: true, maxLength: 72)
+          ]
+        ], save: (v) async {
+      final code = emailCode(v.first, api.base, reset: reset);
+      if (reset && v[1] != v[2]) throw const ApiError('Kata sandi tidak sama.');
+      await api.post(reset ? '/auth/reset' : '/auth/verify',
+          {'code': code, if (reset) 'password': v[1]});
+    });
+    if (done && context.mounted) {
+      passwordController.clear();
+      otp.clear();
+      needsCode.value = false;
+      error.value = '';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(reset
+              ? 'Kata sandi diperbarui. Silakan masuk.'
+              : 'Email terverifikasi. Silakan masuk.')));
+    }
+  }
 
   Future<void> forgot(BuildContext context) async {
     final saved =
@@ -38,7 +71,11 @@ class LoginController extends GetxController {
       await Get.find<GoClient>().login(
         email: emailController.text.trim(),
         password: passwordController.text,
+        otp: otp.text,
       );
+    } on SecondStepRequired catch (e) {
+      needsCode.value = true;
+      error.value = e.message;
     } catch (e) {
       error.value = appError(e);
     } finally {
@@ -49,6 +86,7 @@ class LoginController extends GetxController {
   @override
   void onClose() {
     emailController.dispose();
+    otp.dispose();
     passwordController.dispose();
     super.onClose();
   }

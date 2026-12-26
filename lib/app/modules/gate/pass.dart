@@ -2,10 +2,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
-import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:qr/qr.dart';
-import 'package:zxing2/qrcode.dart' as zx;
+
+import '../../../widgets/qr_reader.dart';
 
 import '../../data/gate_service.dart';
 import '../../data/resident_service.dart';
@@ -18,25 +18,10 @@ QrImage passMatrix(String code) => QrImage(
       ),
     );
 String? decodePass(Uint8List bytes) {
-  try {
-    final image = img.decodeImage(bytes);
-    if (image == null) return null;
-    final source = zx.RGBLuminanceSource(
-      image.width,
-      image.height,
-      image
-          .convert(numChannels: 4)
-          .getBytes(order: img.ChannelOrder.bgra)
-          .buffer
-          .asInt32List(),
-    );
-    final result = zx.QRCodeReader()
-        .decode(zx.BinaryBitmap(zx.HybridBinarizer(source)))
-        .text;
-    return RegExp(r'^[a-f0-9]{32}$').hasMatch(result) ? result : null;
-  } catch (_) {
-    return null;
-  }
+  final result = decodeQrText(bytes);
+  return result != null && RegExp(r'^[a-f0-9]{32}$').hasMatch(result)
+      ? result
+      : null;
 }
 
 class _PassPainter extends CustomPainter {

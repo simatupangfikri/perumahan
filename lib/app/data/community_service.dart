@@ -4,8 +4,65 @@ import 'package:http/http.dart' as http;
 import 'resident_service.dart';
 
 extension CommunityService on ResidentService {
-  Future<List<RowData>> bulletins(String estate, String kind) =>
-      client.rows('${estatePath(estate)}/bulletins?kind=${segment(kind)}');
+  Future<List<RowData>> bulletins(String estate, String kind) async {
+    final path = '${estatePath(estate)}/bulletins?kind=${segment(kind)}';
+    if (kind != 'kontak' || !client.signedIn) return client.rows(path);
+    final generation = client.generation;
+    final key = 'contacts_${client.scope}';
+    Future<RowData> read() async {
+      try {
+        return jsonDecode(await client.vault.read(key) ?? '{}') as RowData;
+      } catch (_) {
+        return {};
+      }
+    }
+
+    Future<void> remember(List<RowData>? rows) async {
+      try {
+        final cache = await read();
+        if (generation != client.generation) return;
+        if (rows == null) {
+          cache.remove(estate);
+        } else {
+          cache[estate] = {
+            'saved': DateTime.now().toUtc().toIso8601String(),
+            'items': rows
+          };
+        }
+        await client.vault.write(key, jsonEncode(cache));
+      } catch (_) {
+        /* The online list remains usable if secure storage is unavailable. */
+      }
+    }
+
+    try {
+      final rows = await client.rows(path);
+      await remember(rows);
+      return rows;
+    } on Offline {
+      final cache = (await read())[estate];
+      if (generation != client.generation ||
+          cache is! RowData ||
+          cache['items'] is! List) {
+        rethrow;
+      }
+      final saved = DateTime.tryParse(cache['saved']?.toString() ?? '');
+      if (saved == null || DateTime.now().difference(saved).inDays >= 30) {
+        rethrow;
+      }
+      return [
+        for (final v in cache['items'])
+          {
+            ...v as RowData,
+            'offline': saved.toLocal().toString().substring(0, 16)
+          }
+      ];
+    } on ApiError {
+      await remember(null);
+      rethrow;
+    }
+  }
+
   Future<bool> addVisit(String id, String estate, List<String> fields) =>
       sync.outbox.send(estate, 'visits', {
         'id': id,
@@ -16,6 +73,23 @@ extension CommunityService on ResidentService {
         if (fields.length > 4 && fields[4].isNotEmpty)
           'vehicle_type': fields[4],
       });
+  Future<void> reviewPayment(
+      String estate, RowData row, bool approve, String reason) async {
+    final submitted = row['due_confirmations']?['created_at'];
+    if (submitted is! String ||
+        row['paid_at'] != null ||
+        row['user_id'] == client.userId) {
+      throw const ApiError(
+          'Pembayaran tidak dapat diperiksa. Muat ulang daftar.');
+    }
+    await client.post(
+        '${estatePath(estate)}/management/dues/${segment(row["id"])}/review', {
+      'submitted_at': submitted,
+      'approve': approve,
+      'reason': reason.trim()
+    });
+  }
+
   Future<List<RowData>> dues(String estate) =>
       client.rows('${estatePath(estate)}/dues');
   Future<void> confirmDue(String estate, String due, String reference,
@@ -66,20 +140,31 @@ extension CommunityService on ResidentService {
       client.rows('${estatePath(estate)}/priorities');
 
   Future<void> readOne(String estate, int id) async {
-    await client.request('PUT', '${estatePath(estate)}/notifications/read',
-        {'id': id});
+    await client
+        .request('PUT', '${estatePath(estate)}/notifications/read', {'id': id});
   }
 
-  Future<List<RowData>> notifications(String estate) async {
-    final data = await client.get('${estatePath(estate)}/notifications');
+  Future<List<RowData>> notifications(String estate, {int? before}) async {
+    final suffix = before == null ? '' : '?before=$before';
+    final data = await client.get('${estatePath(estate)}/notifications$suffix');
     return [
       for (final row in data['items'])
-        {...row, 'unread': row['read'] != true && row['id'] > data['read_through']}
+        {
+          ...row,
+          'more': data['has_more'] == true,
+          'unread': row['read'] != true && row['id'] > data['read_through']
+        }
     ];
   }
 
-  Future<int> unread(String estate) async =>
-      (await notifications(estate)).where((e) => e['unread'] == true).length;
+  Future<int> unread(String estate) async {
+    final data = await client.get('${estatePath(estate)}/notifications');
+    return data['unread'] as int? ??
+        (data['items'] as List)
+            .where((r) => r['read'] != true && r['id'] > data['read_through'])
+            .length;
+  }
+
   Future<void> markRead(String estate, int through) async {
     await client.request('PUT', '${estatePath(estate)}/notifications/read',
         {'through': through});

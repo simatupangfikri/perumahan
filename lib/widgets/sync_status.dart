@@ -28,11 +28,12 @@ class SyncStatus extends StatelessWidget {
                                     item['body']['body'],
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis),
-                            subtitle: Text(switch (item['topic']) {
-                              'reports' => 'Laporan',
-                              'visits' => 'Tamu',
-                              _ => 'Forum'
-                            }),
+                            subtitle: Text(item['problem'] as String? ??
+                                switch (item['topic']) {
+                                  'reports' => 'Laporan',
+                                  'visits' => 'Tamu',
+                                  _ => 'Forum'
+                                }),
                             trailing: IconButton(
                                 tooltip: 'Hapus dari antrean',
                                 icon: const Icon(Icons.delete_outline),

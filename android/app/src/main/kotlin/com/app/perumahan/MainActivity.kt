@@ -84,9 +84,10 @@ class MainActivity : FlutterActivity() {
                     return@setMethodCallHandler
                 }
                 val intent = if (export) {
+                    val prefix = if (call.argument<Boolean>("letter") == true) "surat" else "kuitansi"
                     receiptBytes = call.argument<ByteArray>("bytes")
                     Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/pdf")
-                        .putExtra(Intent.EXTRA_TITLE, "kuitansi-${call.argument<Number>("number")}.pdf")
+                        .putExtra(Intent.EXTRA_TITLE, "$prefix-${call.argument<Number>("number")}.pdf")
                 } else {
                     Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*")
                         .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/jpeg", "image/png"))

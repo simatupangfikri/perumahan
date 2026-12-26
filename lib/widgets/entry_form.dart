@@ -9,6 +9,7 @@ class EntryField {
       this.optional = false,
       this.password = false,
       this.date = false,
+      this.past = false,
       this.validate});
   final String label;
   final String value;
@@ -17,6 +18,7 @@ class EntryField {
   final bool optional;
   final bool password;
   final bool date;
+  final bool past;
   final String? Function(String)? validate;
 }
 
@@ -27,8 +29,12 @@ Future<bool> editEntry(BuildContext context,
     required List<EntryField> fields,
     required Future<void> Function(List<String>) save}) async {
   return await Navigator.of(context).push<bool>(MaterialPageRoute(
-        builder: (_) =>
-            _EntryForm(submit: submit, extra: extra, title: title, fields: fields, save: save),
+        builder: (_) => _EntryForm(
+            submit: submit,
+            extra: extra,
+            title: title,
+            fields: fields,
+            save: save),
       )) ??
       false;
 }
@@ -85,12 +91,12 @@ class _EntryFormState extends State<_EntryForm> {
     }
   }
 
-  Future<void> pickDate(TextEditingController controller) async {
+  Future<void> pickDate(TextEditingController controller, bool past) async {
     final now = DateUtils.dateOnly(DateTime.now());
     final date = await showDatePicker(
         context: context,
         initialDate: DateTime.tryParse(controller.text) ?? now,
-        firstDate: now,
+        firstDate: past ? DateTime(1900) : now,
         lastDate: DateTime(now.year + 2, 12, 31));
     if (mounted && date != null) {
       controller.text = date.toIso8601String().substring(0, 10);
@@ -117,7 +123,7 @@ class _EntryFormState extends State<_EntryForm> {
                           maxLength: field.maxLength,
                           readOnly: field.date,
                           onTap: field.date
-                              ? () => pickDate(controllers[i])
+                              ? () => pickDate(controllers[i], field.past)
                               : null,
                           decoration: InputDecoration(
                               labelText: field.label,

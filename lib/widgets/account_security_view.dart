@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../app/data/account_security.dart';
+import 'factor_view.dart';
 import '../app/data/go_client.dart';
 import '../app/services/auth_service.dart';
 
@@ -158,6 +159,16 @@ class _AccountSecurityState extends State<AccountSecurityView> {
                         if (row['push'] != '')
                           Text(
                               "Push ${row['push'] == 'ios' ? 'iOS' : 'Android'} terdaftar"),
+                        if ((row['push_contact'] ?? 0) > 0)
+                          Text(
+                              '${row["push"] == "ios" ? "Diterima APNs" : "Penerima terhubung"} · ${date(row["push_contact"])}'),
+                        if ((row['push'] ?? '') != '')
+                          TextButton(
+                              onPressed: _saving
+                                  ? null
+                                  : () => save(() => api.probe(row['id']),
+                                      'Uji masuk antrean. Periksa perangkat tujuan. Tunggu 30 detik sebelum mengulang.'),
+                              child: const Text('Uji push')),
                         if (row['current'] != true)
                           Align(
                               alignment: Alignment.centerRight,
@@ -228,6 +239,16 @@ class _AccountSecurityState extends State<AccountSecurityView> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Keamanan akun'), actions: [
+          IconButton(
+              tooltip: 'Autentikasi dua langkah',
+              icon: const Icon(Icons.password),
+              onPressed: () async {
+                await Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => FactorView(widget.api.api)));
+                if (mounted) {
+                  refresh();
+                }
+              }),
           IconButton(
               onPressed: _saving ? null : refresh,
               icon: const Icon(Icons.refresh),

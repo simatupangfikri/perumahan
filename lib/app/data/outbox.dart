@@ -77,6 +77,7 @@ class Outbox {
 
   Future<void> flush() async {
     if (_flushing || !api.signedIn) return;
+    final key = _key;
     _flushing = true;
     final gen = api.generation;
     try {
@@ -92,6 +93,16 @@ class Outbox {
         } on Offline {
           return;
         } on ApiError catch (e) {
+          if (gen != api.generation) return;
+          await _locked(() async {
+            final rows = await _read(key);
+            for (final item in rows) {
+              if (item['body']['id'] == row['body']['id']) {
+                item['problem'] = e.message;
+              }
+            }
+            await _write(key, rows);
+          });
           if (gen != api.generation) return;
           problem.value = e.message;
           if (e.status >= 500 || e.status == 429) return;

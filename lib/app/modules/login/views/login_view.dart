@@ -1,10 +1,13 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 
 import '../../../../widgets/text_form_field_widget.dart';
 import '../../../../widgets/elevated_button_widget.dart';
+import '../../../data/go_client.dart';
 import '../controllers/login_controller.dart';
+import 'server_connection.dart';
 
 class LoginView extends GetView<LoginController> {
   const LoginView({super.key});
@@ -54,6 +57,24 @@ class LoginView extends GetView<LoginController> {
                         validator: (v) => v == null || v.isEmpty
                             ? 'Masukkan kata sandi.'
                             : null)),
+                    Obx(() => controller.needsCode.value
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: TextFormField(
+                                autofocus: true,
+                                controller: controller.otp,
+                                decoration: const InputDecoration(
+                                    labelText:
+                                        'Kode autentikator atau pemulihan'),
+                                autofillHints: const [
+                                  AutofillHints.oneTimeCode
+                                ],
+                                maxLength: 24,
+                                onFieldSubmitted: (_) => controller.login(),
+                                validator: (v) => v == null || v.trim().isEmpty
+                                    ? 'Masukkan kode.'
+                                    : null))
+                        : const SizedBox.shrink()),
                     Obx(() => controller.error.value.isEmpty
                         ? const SizedBox.shrink()
                         : Padding(
@@ -79,6 +100,46 @@ class LoginView extends GetView<LoginController> {
                     TextButton(
                         onPressed: () => controller.forgot(context),
                         child: const Text('Lupa kata sandi?')),
+                    Wrap(alignment: WrapAlignment.center, children: [
+                      TextButton(
+                          onPressed: () => controller.emailLink(context, false),
+                          child: const Text('Verifikasi email')),
+                      TextButton(
+                          onPressed: () => controller.emailLink(context, true),
+                          child: const Text('Pakai tautan reset'))
+                    ]),
+                    if (kDebugMode)
+                      Obx(
+                        () => TextButton.icon(
+                          onPressed: controller.isLoading.value
+                              ? null
+                              : () async {
+                                  final changed =
+                                      await Navigator.of(context).push<bool>(
+                                    MaterialPageRoute(
+                                      builder: (_) => ServerConnection(
+                                        client: Get.find<GoClient>(),
+                                      ),
+                                    ),
+                                  );
+                                  if (changed == true && context.mounted) {
+                                    controller.passwordController.clear();
+                                    controller.error.value = '';
+                                    controller.update();
+                                  }
+                                },
+                          icon: const Icon(Icons.dns_outlined),
+                          label: const Text('Koneksi server'),
+                        ),
+                      ),
+                    if (kDebugMode)
+                      GetBuilder<LoginController>(
+                        builder: (_) => Text(
+                          Get.find<GoClient>().base.toString(),
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
                     const SizedBox(height: 12),
                     Text(
                         'Gunakan akun yang diberikan oleh pengelola perumahan.',

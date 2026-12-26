@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../../core/config/api_config.dart';
 import 'local_storage.dart';
 
 typedef RowData = Map<String, dynamic>;
@@ -21,15 +23,27 @@ class ApiError implements Exception {
   final int status;
 }
 
+class SecondStepRequired extends ApiError {
+  const SecondStepRequired()
+      : super('Masukkan kode dari autentikator atau kode pemulihan.');
+}
+
 class Offline implements Exception {
   const Offline();
 }
 
 class GoClient {
-  GoClient(this.base, this.vault,
-      {http.Client? httpClient, this.streamClient = http.Client.new})
-      : _http = httpClient ?? http.Client();
-  final Uri base;
+  GoClient(
+    this.defaultBase,
+    this.vault, {
+    http.Client? httpClient,
+    this.streamClient = http.Client.new,
+  }) : _http = httpClient ?? http.Client();
+  final Uri defaultBase;
+  Uri? _override;
+  Uri get base => _override ?? defaultBase;
+  String get _serverKey =>
+      'debug_server_${Uri.encodeComponent(defaultBase.toString())}';
   final Vault vault;
   final http.Client _http;
   final http.Client Function() streamClient;
@@ -47,10 +61,56 @@ class GoClient {
   Map<String, String> get headers => {
         'Accept': 'application/json',
         'X-Device-Platform': defaultTargetPlatform.name.toLowerCase(),
-        if (signedIn) 'Authorization': 'Bearer $_token'
+        if (signedIn) 'Authorization': 'Bearer $_token',
       };
 
+  Future<void> selectDebugServer(Uri target) async {
+    if (!kDebugMode ||
+        signedIn ||
+        (target != defaultBase &&
+            parseDebugServer(target.toString()) != target)) {
+      throw const ApiError('Alamat server lokal tidak diizinkan.');
+    }
+    final gen = generation;
+    final req = http.Request('GET', Uri.parse('$target/health'))
+      ..followRedirects = false;
+    try {
+      final result = await _http
+          .send(req)
+          .then(http.Response.fromStream)
+          .timeout(const Duration(seconds: 6));
+      if (result.statusCode != 200 ||
+          jsonDecode(result.body)['status'] != 'ok') {
+        throw const Offline();
+      }
+    } catch (_) {
+      throw const ApiError(
+        'API tidak merespons. Periksa alamat, jaringan, dan status server di Mac.',
+      );
+    }
+    if (signedIn || gen != generation) {
+      throw const ApiError('Sesi sudah berubah.');
+    }
+    if (base == target) return;
+    // A new address requires a fresh login, including after a cold restart.
+    await vault.write(
+      'session_${Uri.encodeComponent(target.toString())}',
+      null,
+    );
+    await vault.write(
+      _serverKey,
+      target == defaultBase ? null : target.toString(),
+    );
+    _override = target == defaultBase ? null : target;
+    _generation++;
+  }
+
   Future<void> restore() async {
+    if (kDebugMode) {
+      final saved =
+          await vault.read(_serverKey).timeout(const Duration(seconds: 8));
+      _override = parseDebugServer(saved ?? '');
+    }
     // Time out the read itself so a slow response cannot change a later session.
     final raw =
         await vault.read(_sessionKey).timeout(const Duration(seconds: 8));
@@ -83,9 +143,18 @@ class GoClient {
     }
   }
 
-  Future<void> login({required String email, required String password}) async {
-    final data =
-        await post('/auth/login', {'email': email, 'password': password});
+  Future<void> login(
+      {required String email,
+      required String password,
+      String otp = ""}) async {
+    final data = await post('/auth/login', {
+      'email': email,
+      'password': password,
+      if (otp.isNotEmpty) 'otp': otp.trim()
+    });
+    if (data['requires_otp'] == true) {
+      throw const SecondStepRequired();
+    }
     final String token = data['access_token'];
     final String uid = data['user']['id'];
     await vault.write(
@@ -99,11 +168,13 @@ class GoClient {
   }
 
   Future<void> clear() async {
+    final contacts = signedIn ? 'contacts_$scope' : null;
     _generation++;
     _token = null;
     _uid = null;
     _session.add(false);
     await vault.write(_sessionKey, null);
+    if (contacts != null) await vault.write(contacts, null);
   }
 
   Future<void> logout() async {
@@ -152,11 +223,13 @@ class GoClient {
         throw ApiError(msg ?? 'Permintaan gagal.', result.statusCode);
       }
       if (result.headers['content-type'] == 'image/jpeg' &&
-          path.contains('/service-photos/')) {
+          (path.contains('/service-photos/') ||
+              path.endsWith('/proof') ||
+              (path.contains('/desk/') && path.endsWith('/image')))) {
         return result.bodyBytes;
       }
       if (result.headers['content-type'] == 'application/pdf' &&
-          path.endsWith('/receipt')) {
+          (path.endsWith('/receipt') || path.endsWith('/pdf'))) {
         return result.bodyBytes;
       }
       return jsonDecode(utf8.decode(result.bodyBytes));

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -23,6 +24,10 @@ import '../laporan/controllers/laporan_controller.dart';
 import 'amenity_details.dart';
 
 part 'attention.dart';
+part 'review_payment.dart';
+part 'letters.dart';
+part 'desk.dart';
+part 'book.dart';
 
 enum CommunityMenu {
   guests('Pos keamanan', Icons.shield_outlined),
@@ -49,6 +54,7 @@ void openCommunity(
   Estate estate,
   CommunityMenu menu, {
   RowData? thread,
+  String? record,
 }) {
   if (menu == CommunityMenu.maintenance) {
     Navigator.of(context).push(
@@ -56,6 +62,7 @@ void openCommunity(
         builder: (_) => MaintenanceView(
           service: Get.find<ResidentService>(),
           estate: estate,
+          record: record,
         ),
       ),
     );
@@ -67,7 +74,8 @@ void openCommunity(
   }
   Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => CommunityView(estate: estate, menu: menu, thread: thread),
+      builder: (_) => CommunityView(
+          estate: estate, menu: menu, thread: thread, record: record),
     ),
   );
 }
@@ -78,10 +86,12 @@ class CommunityView extends StatefulWidget {
     required this.estate,
     required this.menu,
     this.thread,
+    this.record,
   });
   final Estate estate;
   final CommunityMenu menu;
   final RowData? thread;
+  final String? record;
   @override
   State<CommunityView> createState() => _CommunityViewState();
 }
@@ -91,6 +101,7 @@ class _CommunityViewState extends State<CommunityView> {
   late Future<List<RowData>> data = load();
   bool saving = false;
   bool unreadOnly = false;
+  final List<int> cursors = [];
   String category = '', search = '';
   final refresh = AmenityRefresh();
   Estate get estate => widget.estate;
@@ -138,32 +149,35 @@ class _CommunityViewState extends State<CommunityView> {
   }
 
   Future<List<RowData>> load() => switch (widget.menu) {
-    CommunityMenu.guests || CommunityMenu.maintenance => Future.value([]),
-    CommunityMenu.dues => service.dues(estate.id),
-    CommunityMenu.booking => refresh.watch(service.slots(estate.id), reload),
-    CommunityMenu.reservations => refresh.watch(
-      service.reservations(estate.id),
-      reload,
-    ),
-    CommunityMenu.facilities => service.facilities(estate.id),
-    CommunityMenu.forum => service.discussions(estate.id, widget.thread?['id']),
-    CommunityMenu.schedule => refresh.watch(
-      service.bulletins(estate.id, 'jadwal'),
-      reload,
-    ),
-    CommunityMenu.contacts => service.bulletins(estate.id, 'kontak'),
-    CommunityMenu.announcements => service.bulletins(estate.id, 'pengumuman'),
-    CommunityMenu.environment => service.bulletins(estate.id, 'lingkungan'),
-    CommunityMenu.notifications => service.notifications(estate.id),
-    CommunityMenu.weather =>
-      estate.details['bmkg_adm4'] == null
-          ? Future.value([])
-          : weatherForecast(estate.details['bmkg_adm4']),
-  };
+        CommunityMenu.guests || CommunityMenu.maintenance => Future.value([]),
+        CommunityMenu.dues => service.dues(estate.id),
+        CommunityMenu.booking =>
+          refresh.watch(service.slots(estate.id), reload),
+        CommunityMenu.reservations => refresh.watch(
+            service.reservations(estate.id),
+            reload,
+          ),
+        CommunityMenu.facilities => service.facilities(estate.id),
+        CommunityMenu.forum =>
+          service.discussions(estate.id, widget.thread?['id']),
+        CommunityMenu.schedule => refresh.watch(
+            service.bulletins(estate.id, 'jadwal'),
+            reload,
+          ),
+        CommunityMenu.contacts => service.bulletins(estate.id, 'kontak'),
+        CommunityMenu.announcements =>
+          service.bulletins(estate.id, 'pengumuman'),
+        CommunityMenu.environment => service.bulletins(estate.id, 'lingkungan'),
+        CommunityMenu.notifications =>
+          service.notifications(estate.id, before: cursors.lastOrNull),
+        CommunityMenu.weather => estate.details['bmkg_adm4'] == null
+            ? Future.value([])
+            : weatherForecast(estate.details['bmkg_adm4']),
+      };
 
   void reload() => setState(() {
-    data = load();
-  });
+        data = load();
+      });
 
   Future<void> writePost() async {
     final id = const Uuid().v4();
@@ -265,14 +279,15 @@ class _CommunityViewState extends State<CommunityView> {
     String detail, {
     Widget? action,
     VoidCallback? onTap,
-  }) => Card(
-    child: ListTile(
-      title: Text(title),
-      subtitle: Text(detail),
-      onTap: onTap,
-      trailing: action,
-    ),
-  );
+  }) =>
+      Card(
+        child: ListTile(
+          title: Text(title),
+          subtitle: Text(detail),
+          onTap: onTap,
+          trailing: action,
+        ),
+      );
 
   Widget? phoneButton(String? value) {
     final number = dialNumber(value);
@@ -377,8 +392,8 @@ class _CommunityViewState extends State<CommunityView> {
       case CommunityMenu.booking:
         final mine = row['mine'] == true;
         final booked = row['booked'] == true;
-        final started = !DateTime.parse(row['starts_at'])
-            .isAfter(DateTime.now());
+        final started =
+            !DateTime.parse(row['starts_at']).isAfter(DateTime.now());
         final info = facilityInfo(row);
         return card(
           row['facility'],
@@ -411,11 +426,11 @@ class _CommunityViewState extends State<CommunityView> {
           "${row['body']}\n${dateTime(row['created_at'])}",
           onTap: widget.thread == null
               ? () => openCommunity(
-                  context,
-                  estate,
-                  CommunityMenu.forum,
-                  thread: row,
-                )
+                    context,
+                    estate,
+                    CommunityMenu.forum,
+                    thread: row,
+                  )
               : null,
         );
       case CommunityMenu.weather:
@@ -446,8 +461,8 @@ class _CommunityViewState extends State<CommunityView> {
                     onPressed: saving
                         ? null
                         : () => change(
-                            () => service.readOne(estate.id, row['id']),
-                          ),
+                              () => service.readOne(estate.id, row['id']),
+                            ),
                   ),
                 ),
             ],
@@ -458,6 +473,8 @@ class _CommunityViewState extends State<CommunityView> {
         return card(
           row['title'],
           [
+            if (row['offline'] != null)
+              'Luring · Disimpan ${row["offline"]}. Periksa ulang saat terhubung.',
             if ((row['condition'] ?? '') != '') row['condition'],
             if (widget.menu == CommunityMenu.schedule) pickupSummary(row),
             row['body'] ?? '',
@@ -475,8 +492,7 @@ class _CommunityViewState extends State<CommunityView> {
   Widget build(BuildContext context) {
     final menu = widget.menu;
     final managerPhone = estate.details['phone'] as String?;
-    final showManager =
-        menu == CommunityMenu.contacts &&
+    final showManager = menu == CommunityMenu.contacts &&
         managerPhone != null &&
         managerPhone.isNotEmpty;
     return Scaffold(
@@ -593,14 +609,16 @@ class _CommunityViewState extends State<CommunityView> {
                               estate.details['bmkg_adm4'] == null
                           ? 'Kode wilayah cuaca belum diatur oleh pengelola.'
                           : widget.thread != null
-                          ? 'Belum ada balasan.'
-                          : 'Belum ada data ${menu.title.toLowerCase()} untuk ditampilkan.',
+                              ? 'Belum ada balasan.'
+                              : 'Belum ada data ${menu.title.toLowerCase()} untuk ditampilkan.',
                     ),
                   );
                 }
                 if (menu == CommunityMenu.dues) {
                   return ResidentDues(
-                    rows: rows,
+                    rows: widget.record == null
+                        ? rows
+                        : rows.where((r) => r['id'] == widget.record).toList(),
                     confirm: confirmPayment,
                     receipt: (row) =>
                         saveReceipt(context, service.client, estate.id, row),
@@ -610,22 +628,41 @@ class _CommunityViewState extends State<CommunityView> {
                 final selected = !isInbox
                     ? rows
                     : rows
-                          .where(
-                            (r) =>
-                                (!unreadOnly || r['unread'] == true) &&
-                                (category.isEmpty ||
-                                    _topics[r['topic']] == category) &&
-                                r['message'].toString().toLowerCase().contains(
-                                  search,
-                                ),
-                          )
-                          .toList();
+                        .where(
+                          (r) =>
+                              (!unreadOnly || r['unread'] == true) &&
+                              (category.isEmpty ||
+                                  _topics[r['topic']] == category) &&
+                              r['message'].toString().toLowerCase().contains(
+                                    search,
+                                  ),
+                        )
+                        .toList();
                 final unread = rows.where((r) => r['unread'] == true).length;
                 return Column(
                   children: [
                     if (isInbox)
-                      Text('$unread belum dibaca · Maksimal 100 pesan terbaru'),
+                      Text(
+                          '$unread belum dibaca di halaman ${cursors.length + 1}'),
+                    if (isInbox)
+                      Wrap(children: [
+                        if (cursors.isNotEmpty)
+                          TextButton(
+                              onPressed: () {
+                                cursors.removeLast();
+                                reload();
+                              },
+                              child: const Text('Lebih baru')),
+                        if (rows.isNotEmpty && rows.last['more'] == true)
+                          TextButton(
+                              onPressed: () {
+                                cursors.add(rows.last['id']);
+                                reload();
+                              },
+                              child: const Text('Lebih lama')),
+                      ]),
                     if (isInbox &&
+                        cursors.isEmpty &&
                         search.isEmpty &&
                         category.isEmpty &&
                         unread > 0)
@@ -633,11 +670,11 @@ class _CommunityViewState extends State<CommunityView> {
                         onPressed: saving
                             ? null
                             : () => change(
-                                () => service.markRead(
-                                  estate.id,
-                                  rows.first['id'],
+                                  () => service.markRead(
+                                    estate.id,
+                                    rows.first['id'],
+                                  ),
                                 ),
-                              ),
                         icon: const Icon(Icons.done_all),
                         label: const Text('Tandai semua dibaca'),
                       ),
