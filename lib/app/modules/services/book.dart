@@ -63,6 +63,72 @@ class _BooksState extends State<_Books> {
   };
   String line(RowData v) =>
       '${v["day"]} · ${v["reference"] ?? ""} ${v["description"]} · ${_rupiah.format(v["amount"])}';
+  Future<void> preview(RowData b) async {
+    RowData? result;
+    final ready = await editEntry(context,
+        title: 'Periksa mutasi BRIAPI',
+        fields: [
+          EntryField('Tanggal mutasi (WIB)',
+              value: '$period-01', date: true, past: true)
+        ], save: (values) async {
+      if (!values.first.startsWith('$period-')) {
+        throw const ApiError('Pilih tanggal dalam bulan buku ini.');
+      }
+      result = await service.client.post(
+          '$path/preview', {'day': values.first, 'version': b['version']});
+    });
+    if (!ready || result == null || !mounted) return;
+    final data = result!;
+    final rows = (data['rows'] as List).cast<RowData>();
+    final live = data['mode'] == 'production' &&
+        (data['id'] as String).isNotEmpty &&
+        rows.isNotEmpty;
+    final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+                title: Text(data['mode'] == 'sandbox'
+                    ? 'Simulasi BRIAPI'
+                    : 'Periksa mutasi'),
+                scrollable: true,
+                content: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(rows.isEmpty
+                          ? 'Tidak ada mutasi.'
+                          : '${rows.first["account"]} · ${rows.length} mutasi'),
+                      if (data['mode'] == 'sandbox')
+                        const Text('Data uji hanya untuk dilihat.'),
+                      for (final row in rows)
+                        Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: Text(line(row)))
+                    ]),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(dialog, false),
+                      child: const Text('Tutup')),
+                  if (live)
+                    FilledButton(
+                        onPressed: () => Navigator.pop(dialog, true),
+                        child: const Text('Impor mutasi'))
+                ]));
+    if (confirmed != true || !mounted) return;
+    try {
+      await service.client.post(path, {
+        'action': 'pull',
+        'preview': data['id'],
+        'month': b['month'],
+        'version': b['version']
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(appError(e))));
+      }
+    }
+    if (mounted) refresh();
+  }
+
   Future<void> act(RowData b, String action, RowData? v) async {
     final match = action == 'match';
     final bank = match || action == 'discard';
@@ -200,6 +266,10 @@ class _BooksState extends State<_Books> {
       Wrap(children: [
         if (write) ...[
           button('import'),
+          if (b['bank_source'] != null && b['bank_source'] != '')
+            TextButton(
+                onPressed: () => preview(b),
+                child: const Text('Mutasi BRIAPI')),
           button('request'),
           if (owner) button('limit')
         ],

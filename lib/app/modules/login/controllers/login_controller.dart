@@ -16,13 +16,19 @@ class LoginController extends GetxController {
   final isLoading = false.obs;
   final error = ''.obs;
 
-  Future<void> emailLink(BuildContext context, bool reset) async {
+  Future<void> emailLink(BuildContext context, bool reset,
+      {String initialCode = ''}) async {
     final api = Get.find<GoClient>();
     final done = await editEntry(context,
         title: reset ? 'Buat kata sandi baru' : 'Verifikasi email',
         fields: [
-          const EntryField('Tempel tautan atau kode email',
-              password: true, maxLength: 2048),
+          EntryField(
+              initialCode.isEmpty
+                  ? 'Tempel tautan atau kode email'
+                  : 'Kode dari email',
+              value: initialCode,
+              password: true,
+              maxLength: 2048),
           if (reset) ...[
             const EntryField('Kata sandi baru', password: true, maxLength: 72),
             const EntryField('Ulangi kata sandi baru',

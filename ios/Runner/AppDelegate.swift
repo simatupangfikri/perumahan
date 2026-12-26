@@ -3,8 +3,35 @@ import UIKit
 import UniformTypeIdentifiers
 import UserNotifications
 
+class LinkSceneDelegate: FlutterSceneDelegate {
+  override func scene(_ scene: UIScene, willConnectTo session: UISceneSession,
+                      options connectionOptions: UIScene.ConnectionOptions) {
+    super.scene(scene, willConnectTo: session, options: connectionOptions)
+    let url = connectionOptions.userActivities.compactMap { $0.webpageURL }.first
+    (UIApplication.shared.delegate as? AppDelegate)?.receiveLink(url)
+  }
+
+  override func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+    super.scene(scene, continue: userActivity)
+    (UIApplication.shared.delegate as? AppDelegate)?.receiveLink(userActivity.webpageURL)
+  }
+}
+
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  private var linkChannel: FlutterMethodChannel?
+  private var pendingLink: String?
+  private var listening = false
+
+  func receiveLink(_ url: URL?) {
+    guard let url = url, url.scheme == "https" else { return }
+    if listening {
+      linkChannel?.invokeMethod("open", arguments: url.absoluteString)
+    } else {
+      pendingLink = url.absoluteString
+    }
+  }
+
   private var fileResult: FlutterResult?
   private var exportDir: URL?
   private var registration: FlutterResult?
@@ -33,6 +60,15 @@ import UserNotifications
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    listening = false
+    linkChannel = FlutterMethodChannel(name: "perumahan/links",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger())
+    linkChannel?.setMethodCallHandler { [weak self] call, reply in
+      guard call.method == "take", let self = self else { reply(FlutterMethodNotImplemented); return }
+      self.listening = true
+      reply(self.pendingLink)
+      self.pendingLink = nil
+    }
     let documents = FlutterMethodChannel(name: "perumahan/documents",
       binaryMessenger: engineBridge.applicationRegistrar.messenger())
     documents.setMethodCallHandler { [weak self] call, reply in

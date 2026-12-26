@@ -13,6 +13,18 @@ void main() {
     final code = 'a' * 64;
     final raw = 'https://test.example/#/verifikasi?code=$code';
     expect(emailCode(raw, base, reset: false), code);
+    expect(emailCode('$raw&token=$code', base, reset: false), code);
+    final app = 'https://test.example/atur-password/#code=$code';
+    expect(emailCode(app, base, reset: true), code);
+    for (final wrong in [
+      app.replaceFirst('test.example', 'wrong.example'),
+      app.replaceFirst('atur-password', 'verifikasi'),
+      '$app&code=$code',
+      app.replaceFirst('#', '?')
+    ]) {
+      expect(
+          () => emailCode(wrong, base, reset: true), throwsA(isA<ApiError>()));
+    }
     expect(() => emailCode(raw, base, reset: true), throwsA(isA<ApiError>()));
     expect(
         () => emailCode(raw.replaceAll('test.example', 'other.example'), base,

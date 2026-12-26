@@ -2,9 +2,17 @@
 
 Aplikasi Flutter untuk Android dan iOS. Warga dan pengelola memakai [server Go](../perumahan_backend/README.md) dan SQLite yang sama dengan [web Next.js](../perumahan_web/README.md). Flutter mengakses [API v1](../perumahan_backend/API.md), tanpa mengakses berkas database atau menyertakan kunci server dalam aplikasi. Cuaca tetap berasal dari BMKG dan pemutaran kamera memakai alamat yang diatur pengelola.
 
+## Phase 17
+
+Gunakan backend skema 20 dan [panduan operator](../perumahan_web/PHASE-17.md). Di layar masuk, buka tautan HTTPS tepercaya dari email atau tempel kode secara manual. Aplikasi memeriksa server tujuan, jenis tindakan dan kode. Pengguna tetap perlu menyetujui formulir.
+
+- Android mengambil host dari `--dart-define=API_BASE_URL=https://warga.example.org/api/v1`. Konfigurasikan nama paket dan sidik jari sertifikat penandatangan build tersebut di server. Tanpa HTTPS filter memakai `local.invalid`.
+- Untuk Universal Links, salin `ios/Flutter/LocalLinks.xcconfig.example` ke `ios/Flutter/LocalLinks.xcconfig`, ganti host, aktifkan Associated Domains pada App ID dan perbarui profil. Build iOS dengan `API_BASE_URL` yang sama. APNs memakai kapabilitas Push Notifications tersendiri.
+- Tombol gambar terbaru di CCTV hanya muncul jika server mengizinkan akses. Buka buku bulanan untuk mengambil mutasi BRIAPI bila penyedia sudah dikonfigurasi dan pengguna berwenang. Tinjau sebelum menyimpan.
+
 ## Phase 16
 
-Gunakan API skema 19 dan [panduan operator](../perumahan_web/PHASE-16.md). Aktifkan autentikator dari Keamanan akun. Simpan delapan kode pemulihan secara pribadi. Layar masuk juga menerima tautan email lewat **Verifikasi email** atau **Pakai tautan reset**. Jika alamat portal di Mac berbeda dari alamat emulator, salin 64 karakter kode dari tautan. Aplikasi hanya menghubungi API yang dipilih.
+Gunakan API skema 20 dan [panduan operator](../perumahan_web/PHASE-16.md). Aktifkan autentikator dari Keamanan akun. Simpan delapan kode pemulihan secara pribadi. Layar masuk juga menerima tautan email lewat **Verifikasi email** atau **Pakai tautan reset**. Jika alamat portal di Mac berbeda dari alamat emulator, salin 64 karakter kode dari tautan. Aplikasi hanya menghubungi API yang dipilih.
 
 Buka **Layanan perumahan** dari beranda untuk melihat pilihan sesuai peran. Warga dapat menemukan kode paket, memilih usulan per rumah, memantau saldo dan membuka pesan laporan. **Surat warga** menangani permohonan dan PDF. Pengurus yang berhak dapat membuka **Rekonsiliasi dan tutup buku**, menempel CSV atau memeriksa pengeluaran. Simpan perubahan sensitif saat terhubung. Antrean luring tetap terbatas pada jenis kiriman yang didukung sebelumnya.
 
@@ -12,7 +20,7 @@ Setelah membuka **Kontak darurat** dalam keadaan tersambung, daftar terakhir dap
 
 ## Perbaikan setelah audit
 
-Gunakan [API skema 19](../perumahan_backend/OPERATIONS.md). Pemilik memberi tugas pada anggota aktif dari web. Di beranda Flutter, pemilik dan bendahara dapat memilih **Verifikasi iuran warga**. Ketuk tagihan untuk melihat bukti, referensi, serta pilihan menyetujui atau menolak dengan alasan. Kuitansi PDF tersedia setelah lunas. Pemeriksa memiliki akses baca. Tagihan sendiri memerlukan pengurus lain. Jika seseorang sudah memutuskan lebih dahulu, kembali ke daftar agar data diperbarui.
+Gunakan [API skema 20](../perumahan_backend/OPERATIONS.md). Pemilik memberi tugas pada anggota aktif dari web. Di beranda Flutter, pemilik dan bendahara dapat memilih **Verifikasi iuran warga**. Ketuk tagihan untuk melihat bukti, referensi, serta pilihan menyetujui atau menolak dengan alasan. Kuitansi PDF tersedia setelah lunas. Pemeriksa memiliki akses baca. Tagihan sendiri memerlukan pengurus lain. Jika seseorang sudah memutuskan lebih dahulu, kembali ke daftar agar data diperbarui.
 
 Pada notifikasi, gunakan **Lebih lama** atau **Lebih baru** untuk berpindah halaman. Filter berlaku untuk halaman yang ditampilkan. Saat koneksi putus, periksa status kiriman dalam antrean sebelum mengganti server. Permintaan SOS dan keputusan pembayaran selalu membutuhkan koneksi langsung.
 

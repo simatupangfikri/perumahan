@@ -386,7 +386,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
+				CODE_SIGN_ENTITLEMENTS = "$(PERUMAHAN_ENTITLEMENTS)";
 				PUSH_ENVIRONMENT = production;
 				PRODUCT_BUNDLE_IDENTIFIER = com.perumahan.perumahan;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -567,7 +567,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
+				CODE_SIGN_ENTITLEMENTS = "$(PERUMAHAN_ENTITLEMENTS)";
 				PUSH_ENVIRONMENT = development;
 				PRODUCT_BUNDLE_IDENTIFIER = com.perumahan.perumahan;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -591,7 +591,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
+				CODE_SIGN_ENTITLEMENTS = "$(PERUMAHAN_ENTITLEMENTS)";
 				PUSH_ENVIRONMENT = production;
 				PRODUCT_BUNDLE_IDENTIFIER = com.perumahan.perumahan;
 				PRODUCT_NAME = "$(TARGET_NAME)";

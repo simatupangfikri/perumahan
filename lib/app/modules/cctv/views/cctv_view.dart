@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
@@ -324,6 +325,36 @@ class CctvView extends GetView<CctvController> {
     );
   }
 
+  Future<void> _snapshot(BuildContext context, RowData camera) async {
+    final api = Get.find<ResidentService>().client;
+    final frame = api.request('GET',
+        '${estatePath(estate.id)}/cameras/${segment(camera["id"])}/frame');
+    await showDialog<void>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+                title: const Text('Gambar terbaru'),
+                content: FutureBuilder<dynamic>(
+                    future: frame,
+                    builder: (_, result) {
+                      if (result.hasError) {
+                        return const Text(
+                            'Gambar tidak tersedia. Periksa koneksi dan izin kamera.');
+                      }
+                      if (!result.hasData) {
+                        return const Center(
+                            heightFactor: 2,
+                            child: CircularProgressIndicator());
+                      }
+                      return InteractiveViewer(
+                          child: Image.memory(result.data as Uint8List));
+                    }),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(dialog),
+                      child: const Text('Tutup'))
+                ]));
+  }
+
   Widget _cameraCard(BuildContext context, RowData camera) {
     final stream = cameraLink(camera);
     final online = camera['is_online'] == true;
@@ -424,6 +455,15 @@ class CctvView extends GetView<CctvController> {
               ),
             ],
           ),
+          if (camera['monitor'] != null && camera['monitor'] != '')
+            Text(camera['monitor'] == 'unreachable'
+                ? 'Frigate tidak terhubung'
+                : 'Frigate · ${DateTime.fromMillisecondsSinceEpoch((camera["checked"] as int? ?? 0) * 1000).toString().split(".").first}'),
+          if (camera['frame'] == true)
+            TextButton.icon(
+                onPressed: () => _snapshot(context, camera),
+                icon: const Icon(Icons.photo_outlined),
+                label: const Text('Gambar terbaru')),
           SizedBox(height: 13.h),
           SizedBox(
             width: double.infinity,

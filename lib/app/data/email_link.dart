@@ -14,12 +14,19 @@ String emailCode(String raw, Uri server, {required bool reset}) {
     throw const ApiError(
         'Periksa alamat server. Jika alamat lokal berbeda, tempel hanya kode dari email.');
   }
-  final route = Uri.tryParse(link.fragment);
   final expected = reset ? '/atur-password' : '/verifikasi';
+  final canonical = link.scheme == 'https' && link.path == '$expected/';
+  if (link.hasQuery || (!canonical && link.path != '/')) {
+    throw const ApiError('Alamat tautan tidak sesuai.');
+  }
+  final route =
+      Uri.tryParse(canonical ? '$expected?${link.fragment}' : link.fragment);
   final code = route?.queryParametersAll['code'] ?? const <String>[];
   if (route == null ||
       route.hasAuthority ||
       route.hasScheme ||
+      route.hasFragment ||
+      (canonical && route.queryParametersAll.length != 1) ||
       route.path != expected ||
       code.length != 1 ||
       !exact.hasMatch(code.first)) {

@@ -67,6 +67,11 @@ android {
     }
 
     defaultConfig {
+        def api = project.findProperty('dart-defines')?.split(',')?.collect {
+            new String(it.decodeBase64(), 'UTF-8')
+        }?.find { it.startsWith('API_BASE_URL=') }?.substring('API_BASE_URL='.length())
+        def origin = api ? new URI(api) : null
+        manifestPlaceholders["linkHost"] = origin?.scheme == "https" ? origin.host : "local.invalid"
         applicationId "com.app.perumahan"
 
         minSdk 26

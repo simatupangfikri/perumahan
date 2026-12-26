@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'app/data/email_link.dart';
+import 'app/modules/login/controllers/login_controller.dart';
 
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -75,6 +78,55 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+  static const _links = MethodChannel('perumahan/links');
+  bool _opening = false;
+
+  Future<void> _openEmail(String? raw) async {
+    if (!mounted || raw == null || _opening || raw.length > 2048) return;
+    final uri = Uri.tryParse(raw);
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        !const {'/verifikasi/', '/atur-password/'}.contains(uri.path)) {
+      return;
+    }
+    _opening = true;
+    try {
+      final reset = uri.path == '/atur-password/';
+      final code = emailCode(raw, widget.client.base, reset: reset);
+      final page = Get.context;
+      if (widget.client.signedIn ||
+          page == null ||
+          !Get.isRegistered<LoginController>() ||
+          Get.isDialogOpen == true) {
+        Get.snackbar('Tautan email',
+            'Buka layar masuk terlebih dahulu, lalu ketuk kembali tautan di email.');
+        return;
+      }
+      await Get.find<LoginController>()
+          .emailLink(page, reset, initialCode: code);
+    } on ApiError catch (error) {
+      Get.snackbar('Tautan email', error.message);
+    } finally {
+      _opening = false;
+    }
+  }
+
+  Future<void> _listenLinks() async {
+    if (!mounted) return;
+    _links.setMethodCallHandler((call) async {
+      if (call.method == 'open' && call.arguments is String) {
+        await _openEmail(call.arguments as String);
+      }
+    });
+    try {
+      await _openEmail(await _links.invokeMethod<String>('take'));
+    } on MissingPluginException {
+      // Manual entry is available on platforms without verified app links.
+    } on PlatformException {
+      if (mounted) Get.snackbar('Tautan email', 'Tempel kode di layar masuk.');
+    }
+  }
+
   late final StreamSubscription<bool> subscription;
   late final String initialRoute;
   late final LiveSync sync;
@@ -82,6 +134,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _listenLinks());
     final client = Get.put(widget.client, permanent: true);
     sync = Get.put(LiveSync(client), permanent: true);
     initialRoute = client.signedIn ? Routes.home : Routes.login;
@@ -104,6 +157,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _links.setMethodCallHandler(null);
     WidgetsBinding.instance.removeObserver(this);
     subscription.cancel();
     sync.dispose();

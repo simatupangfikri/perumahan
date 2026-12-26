@@ -70,8 +70,33 @@ class MainActivity : FlutterActivity() {
     private var permissionResult: MethodChannel.Result? = null
     private val notifications get() = getSystemService(NotificationManager::class.java)
 
+    private var links: MethodChannel? = null
+    private var listening = false
+
+    private fun consumeLink(source: Intent?): String? {
+        if (source?.action != Intent.ACTION_VIEW || source.data?.scheme != "https") return null
+        return source.dataString.also { source.data = null }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (listening) {
+            consumeLink(intent)?.let { links?.invokeMethod("open", it) }
+        } else {
+            setIntent(intent)
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        listening = false
+        links = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "perumahan/links")
+        links?.setMethodCallHandler { call, reply ->
+            if (call.method == "take") {
+                listening = true
+                reply.success(consumeLink(intent))
+            } else reply.notImplemented()
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "perumahan/documents")
             .setMethodCallHandler { call, result ->
                 if (fileReply != null) {

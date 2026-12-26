@@ -225,6 +225,7 @@ class GoClient {
       if (result.headers['content-type'] == 'image/jpeg' &&
           (path.contains('/service-photos/') ||
               path.endsWith('/proof') ||
+              (path.contains('/cameras/') && path.endsWith('/frame')) ||
               (path.contains('/desk/') && path.endsWith('/image')))) {
         return result.bodyBytes;
       }
