@@ -22,7 +22,9 @@ class _DeskState extends State<_Desk> {
   Future<RowData> load() => api.get('$path?section=${segment(section)}');
   late Future<RowData> board = load();
   late final StreamSubscription<Changes> sub;
-  void reload() => setState(() => board = load());
+  void reload() => setState(() {
+        board = load();
+      });
   @override
   void initState() {
     super.initState();
@@ -182,6 +184,14 @@ class _DeskState extends State<_Desk> {
                               if (section == 'transfer')
                                 const Text(
                                     'Kedua pihak membutuhkan autentikator aktif. Usulan berlaku 24 jam. Akses pemilik lama dinonaktifkan dan undangan tertunda dibatalkan setelah diterima.'),
+                              if (section == 'balance' &&
+                                  widget.estate.role == 'owner')
+                                OutlinedButton.icon(
+                                    onPressed: () => openTariffSchedules(
+                                        context, widget.estate),
+                                    icon: const Icon(
+                                        Icons.calendar_month_outlined),
+                                    label: const Text('Jadwal iuran kelompok')),
                               if (section == 'balance')
                                 const Text(
                                     'Catat hanya selisih lebih yang sudah diverifikasi. Pelunasan dari saldo tidak menambah kas.'),

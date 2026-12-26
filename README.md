@@ -2,6 +2,18 @@
 
 Aplikasi Flutter untuk Android dan iOS. Warga dan pengelola memakai [server Go](../perumahan_backend/README.md) dan SQLite yang sama dengan [web Next.js](../perumahan_web/README.md). Flutter mengakses [API v1](../perumahan_backend/API.md), tanpa mengakses berkas database atau menyertakan kunci server dalam aplikasi. Cuaca tetap berasal dari BMKG dan pemutaran kamera memakai alamat yang diatur pengelola.
 
+## Phase 20
+
+Pemilik membuka **Serah terima penghuni** di beranda. Cari penghuni dengan mengetik nama, email atau alamat lalu tekan tombol cari pada papan ketik. Buka nama penghuni untuk meninjau kewajiban, memilih tujuan, melepas rumah, menonaktifkan akses atau membaca riwayat. Aktifkan **Penghuni nonaktif** untuk menelusuri keputusan sebelumnya. Pratinjau dan penyimpanan memerlukan koneksi ke Go dengan skema 23. [Panduan serah terima](../perumahan_web/PHASE-20.md).
+
+## Phase 19
+
+Buka **Rekonsiliasi dan tutup buku** dengan backend skema 22. Pemilik dan bendahara dapat meninjau usulan otomatis, memilih beberapa kuitansi untuk satu transfer, menandai selisih, mengubah dan membatalkan alokasi. Auditor dapat memeriksa riwayat. [Panduan rekonsiliasi](../perumahan_web/PHASE-19.md) menjelaskan proses untuk warga dan pengelola. Perubahan memerlukan koneksi ke API dan versi buku terbaru.
+
+## Phase 18
+
+Untuk pemilik, buka **Jadwal iuran kelompok** dari beranda atau melalui **Layanan perumahan → Tarif, cicilan dan saldo**. Gunakan [panduan pratinjau](../perumahan_web/PHASE-18.md) dan API Go skema 21. Periksa total serta daftar rumah sebelum menyimpan. Bila tagihan dijadwalkan terbit hari ini, konfirmasi akan langsung menerbitkannya. Pengaturan ini memerlukan koneksi. Keputusan untuk periode terlewat dilayani melalui portal web.
+
 ## Phase 17
 
 Gunakan backend skema 20 dan [panduan operator](../perumahan_web/PHASE-17.md). Di layar masuk, buka tautan HTTPS tepercaya dari email atau tempel kode secara manual. Aplikasi memeriksa server tujuan, jenis tindakan dan kode. Pengguna tetap perlu menyetujui formulir.

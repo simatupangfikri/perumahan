@@ -107,6 +107,9 @@ class _PaymentReviewState extends State<PaymentReview> {
               Text('Jatuh tempo ${r["due_date"]}'),
               if (payment != null)
                 SelectableText('Referensi ${payment["reference"]}'),
+              if (review)
+                const Text(
+                    'Untuk transfer gabungan, periksa total semua tagihan dengan referensi ini sebelum menyetujui masing-masing pembayaran.'),
               if (r['has_proof'] == true)
                 FutureBuilder<Uint8List>(
                     future: image,

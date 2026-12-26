@@ -292,6 +292,20 @@ class _DashboardState extends State<_Dashboard> {
                       title: const Text('Surat warga'),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => openLetters(context, widget.estate)),
+                if (widget.estate.role == 'owner')
+                  ListTile(
+                      leading: const Icon(Icons.swap_horiz),
+                      title: const Text('Serah terima penghuni'),
+                      subtitle:
+                          const Text('Pindah rumah, kewajiban dan riwayat'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => openHandovers(context, widget.estate)),
+                if (widget.estate.role == 'owner')
+                  ListTile(
+                      leading: const Icon(Icons.calendar_month_outlined),
+                      title: const Text('Jadwal iuran kelompok'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => openTariffSchedules(context, widget.estate)),
                 if (widget.estate.canSeeDues)
                   ListTile(
                       leading: const Icon(Icons.account_balance_outlined),

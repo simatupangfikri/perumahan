@@ -28,6 +28,9 @@ part 'review_payment.dart';
 part 'letters.dart';
 part 'desk.dart';
 part 'book.dart';
+part 'reconciliation.dart';
+part 'handover.dart';
+part 'tariff_schedules.dart';
 
 enum CommunityMenu {
   guests('Pos keamanan', Icons.shield_outlined),
@@ -208,7 +211,11 @@ class _CommunityViewState extends State<CommunityView> {
     final saved = await editEntry(
       context,
       title: 'Konfirmasi pembayaran',
-      extra: TransferPicker(update: (value) => proof = value),
+      extra: Column(children: [
+        const Text(
+            'Jika satu transfer membayar beberapa tagihan, masukkan referensi yang sama pada setiap tagihan terkait.'),
+        TransferPicker(update: (value) => proof = value)
+      ]),
       fields: const [EntryField('Referensi transfer', maxLength: 200)],
       save: (fields) =>
           service.confirmDue(estate.id, due['id'], fields.single, proof: proof),

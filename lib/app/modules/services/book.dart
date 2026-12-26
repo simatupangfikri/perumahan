@@ -15,6 +15,7 @@ class _Books extends StatefulWidget {
 class _BooksState extends State<_Books> {
   final service = Get.find<ResidentService>();
   late final StreamSubscription<Changes> sub;
+  bool differencesOnly = false;
   DateTime month = DateTime.now().toUtc().add(const Duration(hours: 7));
   String get period => DateFormat('yyyy-MM').format(month);
   String get path => '${estatePath(widget.estate.id)}/management/finance/book';
@@ -43,6 +44,7 @@ class _BooksState extends State<_Books> {
 
   void shift(int n) {
     setState(() {
+      differencesOnly = false;
       month = DateTime.utc(month.year, month.month + n);
       data = load();
     });
@@ -55,6 +57,11 @@ class _BooksState extends State<_Books> {
     'approve': 'Setujui',
     'reject': 'Tolak',
     'match': 'Cocokkan',
+    'auto': 'Pencocokan otomatis',
+    'allocate': 'Alokasi',
+    'cancel': 'Pembatalan',
+    'legacy_unlink': 'Pembatalan lama',
+    'pull': 'Impor bank',
     'cash': 'Tandai tunai',
     'unlink': 'Lepas pencocokan',
     'discard': 'Hapus mutasi',
@@ -130,19 +137,8 @@ class _BooksState extends State<_Books> {
   }
 
   Future<void> act(RowData b, String action, RowData? v) async {
-    final match = action == 'match';
-    final bank = match || action == 'discard';
-    final entries = (b['entries'] as List).cast<RowData>();
-    String? selected;
+    final bank = action == 'discard';
     String category = 'Keamanan';
-    final options = match
-        ? entries
-            .where((e) =>
-                e['channel'] == '' &&
-                (e['kind'] == 'expense' ? -e['amount'] : e['amount']) ==
-                    v!['amount'])
-            .toList()
-        : <RowData>[];
     final fields = switch (action) {
       'import' => const [
           EntryField('Nama rekening', maxLength: 64),
@@ -160,7 +156,7 @@ class _BooksState extends State<_Books> {
         ],
       _ => [
           EntryField('Alasan atau catatan',
-              optional: match || action == 'cash', maxLength: 240)
+              optional: action == 'cash', maxLength: 240)
         ]
     };
     final ok = await editEntry(context,
@@ -176,18 +172,6 @@ class _BooksState extends State<_Books> {
           if (action == 'import')
             const Text(
                 'Baris pertama wajib tanggal,referensi,nominal,keterangan. Gunakan nominal rupiah negatif untuk pengeluaran. Maksimal 500 baris per bulan.'),
-          if (match)
-            DropdownButtonFormField<String>(
-                isExpanded: true,
-                decoration:
-                    const InputDecoration(labelText: 'Transaksi yang cocok'),
-                items: [
-                  for (final r in options)
-                    DropdownMenuItem(
-                        value: r['id'] as String,
-                        child: Text(line(r), overflow: TextOverflow.ellipsis))
-                ],
-                onChanged: (x) => selected = x),
           if (action == 'request')
             DropdownButtonFormField<String>(
                 isExpanded: true,
@@ -205,15 +189,11 @@ class _BooksState extends State<_Books> {
                 ],
                 onChanged: (x) => category = x!)
         ]), save: (values) async {
-      if (match && selected == null) {
-        throw const ApiError('Pilih transaksi dengan nilai yang sama.');
-      }
       final input = <String, dynamic>{
         'action': action,
         'month': b['month'],
         'version': b['version'],
         if (bank) 'bank_id': v!['id'],
-        if (match) 'entry_id': selected,
         if (!bank && v != null) 'entry_id': v['id']
       };
       if (action == 'import') {
@@ -243,6 +223,17 @@ class _BooksState extends State<_Books> {
     final owner = widget.estate.role == 'owner';
     final locked = period.compareTo(b['through']) <= 0;
     final write = !locked && !mustRead;
+    final entries = {for (final e in _bookRows(b['entries'])) e['id']: e};
+    final hasDifferences = (b['differences'] ?? 0) > 0;
+    final suggestions = _bookRows(b['rows']).where(_canSuggest).length;
+    Future<void> allocate([RowData? row, bool cancel = false]) async {
+      final done = await Navigator.of(context).push<bool>(MaterialPageRoute(
+          builder: (_) => _AllocationScreen(path, b, row, cancel)));
+      if (mounted && done == true) {
+        refresh();
+      }
+    }
+
     Widget button(String key, [RowData? row]) =>
         TextButton(onPressed: () => act(b, key, row), child: Text(names[key]!));
     Widget card(RowData v, String status, List<Widget> actions) => Card(
@@ -291,15 +282,56 @@ class _BooksState extends State<_Books> {
           ]
         ]),
       const Divider(),
-      const Text('Mutasi bank'),
-      for (final v in b['rows'])
+      Text('Mutasi bank · ${b["differences"] ?? 0} berselisih',
+          style: Theme.of(context).textTheme.titleMedium),
+      Text(
+          'Kurang ${_rupiah.format(b["short"] ?? 0)} · Lebih ${_rupiah.format(b["excess"] ?? 0)}'),
+      if ((b['differences'] ?? 0) > 0)
+        const Text(
+            'Mutasi berselisih belum masuk total bank. Selesaikan setiap selisih sebelum tutup buku.'),
+      Wrap(children: [
+        if (write && suggestions > 0)
+          FilledButton(
+              onPressed: () => allocate(),
+              child: Text('Cocokkan otomatis ($suggestions)')),
+        TextButton(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => _BookHistory(path, b['month']))),
+            child: const Text('Riwayat alokasi dan pembatalan'))
+      ]),
+      if (hasDifferences)
+        SwitchListTile(
+            title: const Text('Hanya mutasi berselisih'),
+            value: differencesOnly,
+            onChanged: (v) => setState(() {
+                  differencesOnly = v;
+                })),
+      for (final v in _bookRows(b['rows']).where(
+          (v) => !hasDifferences || !differencesOnly || v['difference'] != 0))
         card(
             v,
-            '${v["account"]} · ${v["entry"] == "" ? "Belum cocok" : "Sudah cocok"}',
             [
-              if (write && v['entry'] == '') ...[
-                button('match', v),
-                button('discard', v)
+              v["account"],
+              if (v["entry"] == "")
+                _ruleName(v)
+              else ...[
+                '${_rupiah.format(v["allocated"] ?? v["amount"])} dialokasikan · ${_delta(v["difference"] ?? 0)}',
+                for (final id in v["entry_ids"] ?? [v["entry"]])
+                  if (entries[id] != null) _bookLabel(entries[id]!)
+              ]
+            ].join('\n'),
+            [
+              if (write) ...[
+                TextButton(
+                    onPressed: () => allocate(v),
+                    child:
+                        Text(v['entry'] == '' ? 'Cocokkan' : 'Ubah alokasi')),
+                if (v['entry'] == '')
+                  button('discard', v)
+                else
+                  TextButton(
+                      onPressed: () => allocate(v, true),
+                      child: const Text('Batalkan rekonsiliasi'))
               ]
             ]),
       const Divider(),
@@ -307,12 +339,16 @@ class _BooksState extends State<_Books> {
       for (final v in b['entries'])
         card(
             v,
-            '${v["kind"] == "expense" ? "Keluar" : "Masuk"} · ${v["channel"] == "cash" ? "Tunai" : v["channel"] == "bank" ? "Bank" : "Belum ditandai"}',
-            [if (write) button(v['channel'] == '' ? 'cash' : 'unlink', v)]),
+            '${v["kind"] == "expense" ? "Keluar" : "Masuk"} · ${v["channel"] == "cash" ? "Tunai" : v["channel"] == "bank" ? "Bank" : v["channel"] == "difference" ? "Berselisih" : "Belum ditandai"}',
+            [
+              if (write && (v['channel'] == '' || v['channel'] == 'cash'))
+                button(v['channel'] == '' ? 'cash' : 'unlink', v)
+            ]),
       ExpansionTile(title: const Text('Riwayat'), children: [
         for (final h in b['history'])
           ListTile(
-              title: Text('${names[h["action"]]} · ${h["actor"]}'),
+              title:
+                  Text('${names[h["action"]] ?? h["action"]} · ${h["actor"]}'),
               subtitle: Text(
                   '${DateTime.fromMillisecondsSinceEpoch(h["at"] * 1000)} · ${h["detail"]}'))
       ])
