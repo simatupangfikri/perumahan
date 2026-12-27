@@ -40,6 +40,8 @@ class _PaymentReviewState extends State<PaymentReview> {
   Future<void> decide(bool approve) async {
     if (busy) return;
     final row = widget.row;
+    final amount = row['proposed'] ?? row['amount'];
+    final remaining = row['amount'] - amount;
     if (!approve && reason.text.trim().isEmpty) {
       setState(() => error = 'Isi alasan penolakan terlebih dahulu.');
       return;
@@ -50,15 +52,18 @@ class _PaymentReviewState extends State<PaymentReview> {
                 title:
                     Text(approve ? 'Setujui pembayaran?' : 'Tolak pembayaran?'),
                 content: Text(
-                    '${row["name"]} · ${row["title"]}\n${_rupiah.format(row["amount"])}\n${approve ? "Persetujuan akan mencatat pemasukan dan menerbitkan kuitansi." : reason.text.trim()}'),
+                    '${row["name"]} · ${row["title"]}\nTransfer ${_rupiah.format(amount)}\nSisa jika disetujui ${_rupiah.format(remaining)}\n${approve ? "Persetujuan akan mencatat pemasukan dan menerbitkan kuitansi." : reason.text.trim()}'),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(ctx, false),
                       child: const Text('Batal')),
                   FilledButton(
                       onPressed: () => Navigator.pop(ctx, true),
-                      child:
-                          Text(approve ? 'Tandai lunas' : 'Kirim penolakan')),
+                      child: Text(approve
+                          ? remaining > 0
+                              ? 'Terima sebagian'
+                              : 'Tandai lunas'
+                          : 'Kirim penolakan')),
                 ]));
     if (!mounted || confirmed != true) return;
     setState(() {
@@ -103,7 +108,29 @@ class _PaymentReviewState extends State<PaymentReview> {
                 child: ListView(padding: const EdgeInsets.all(20), children: [
               Text(r['title'], style: Theme.of(context).textTheme.titleLarge),
               Text('${r["name"]} · ${r["unit"] ?? r["houses"] ?? ""}'),
-              Text('${_rupiah.format(r["amount"])} · ${dueStatus(r)}'),
+              Text(
+                  '${_rupiah.format(r["paid_at"] == null ? r["amount"] : r["total"] ?? r["amount"])} · ${dueStatus(r)}'),
+              if ((r['part_paid'] ?? 0) > 0)
+                Text(
+                    'Total ${_rupiah.format(r["total"])} · Bertahap ${_rupiah.format(r["part_paid"])} · ${r["paid_at"] == null ? "Sisa" : "Pelunasan"} ${_rupiah.format(r["amount"])}'),
+              if (payment != null && r['paid_at'] == null)
+                Text(
+                    'Transfer ${_rupiah.format(r["proposed"] ?? r["amount"])}'),
+              if ((r['part_count'] ?? 0) > 0)
+                OutlinedButton(
+                    onPressed: () async {
+                      final changed = await _parts(
+                          context, widget.service.client, widget.estate.id, r,
+                          allow: !own &&
+                              payment == null &&
+                              r['paid_at'] == null &&
+                              widget.estate.canSeeDues &&
+                              widget.estate.duty != 'auditor');
+                      if (changed == true && context.mounted) {
+                        Navigator.pop(context);
+                      }
+                    },
+                    child: const Text('Riwayat pembayaran bertahap')),
               Text('Jatuh tempo ${r["due_date"]}'),
               if (payment != null)
                 SelectableText('Referensi ${payment["reference"]}'),

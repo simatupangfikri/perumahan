@@ -12,6 +12,7 @@ class AccountSecurity {
     'shifts': 'Jadwal piket',
     'reservations': 'Reservasi fasilitas',
     'maintenance': 'Tiket pekerjaan',
+    'finance': 'Tindak lanjut kewajiban',
     'posts': 'Forum warga',
   };
   Future<List<RowData>> devices() => api.rows('/me/devices');

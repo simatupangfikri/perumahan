@@ -224,13 +224,17 @@ class GoClient {
       }
       if (result.headers['content-type'] == 'image/jpeg' &&
           (path.contains('/service-photos/') ||
-              path.endsWith('/proof') ||
+              Uri.parse(path).path.endsWith('/proof') ||
+              (path.contains('/finance/follow/proof/') &&
+                  path.endsWith('/image')) ||
               (path.contains('/cameras/') && path.endsWith('/frame')) ||
-              (path.contains('/desk/') && path.endsWith('/image')))) {
+              (path.contains('/desk/') &&
+                  Uri.parse(path).path.endsWith('/image')))) {
         return result.bodyBytes;
       }
       if (result.headers['content-type'] == 'application/pdf' &&
-          (path.endsWith('/receipt') || path.endsWith('/pdf'))) {
+          (Uri.parse(path).path.endsWith('/receipt') ||
+              path.endsWith('/pdf'))) {
         return result.bodyBytes;
       }
       return jsonDecode(utf8.decode(result.bodyBytes));

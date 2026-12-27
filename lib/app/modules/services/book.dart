@@ -1,12 +1,15 @@
 part of 'community_view.dart';
 
-void openBook(BuildContext context, Estate estate) {
-  Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => _Books(estate)));
+void openBook(BuildContext context, Estate estate,
+    {String? initial, String? bank}) {
+  Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => _Books(estate, initial, bank)));
 }
 
 class _Books extends StatefulWidget {
-  const _Books(this.estate);
+  const _Books(this.estate, this.initial, this.bank);
+  final String? bank;
+  final String? initial;
   final Estate estate;
   @override
   State<_Books> createState() => _BooksState();
@@ -16,7 +19,11 @@ class _BooksState extends State<_Books> {
   final service = Get.find<ResidentService>();
   late final StreamSubscription<Changes> sub;
   bool differencesOnly = false;
-  DateTime month = DateTime.now().toUtc().add(const Duration(hours: 7));
+  late String? pinned = widget.bank;
+  late DateTime month = widget.initial == null
+      ? DateTime.now().toUtc().add(const Duration(hours: 7))
+      : DateTime.tryParse('${widget.initial}-01') ??
+          DateTime.now().toUtc().add(const Duration(hours: 7));
   String get period => DateFormat('yyyy-MM').format(month);
   String get path => '${estatePath(widget.estate.id)}/management/finance/book';
   Future<RowData> load() => service.client.get('$path?month=$period');
@@ -45,12 +52,17 @@ class _BooksState extends State<_Books> {
   void shift(int n) {
     setState(() {
       differencesOnly = false;
+      pinned = null;
       month = DateTime.utc(month.year, month.month + n);
       data = load();
     });
   }
 
   static const names = {
+    'settle': 'Alokasi gabungan',
+    'resolve': 'Pencocokan referensi',
+    'automation': 'Otomasi selisih',
+    'release': 'Pembatalan kelompok',
     'import': 'Impor CSV',
     'request': 'Ajukan pengeluaran',
     'limit': 'Atur batas',
@@ -249,7 +261,7 @@ class _BooksState extends State<_Books> {
       Text('Saldo akhir ${_rupiah.format(b["closing"])}',
           style: Theme.of(context).textTheme.titleLarge),
       Text(
-          'Mutasi bank ${_rupiah.format(b["bank"])} · Tunai ${_rupiah.format(b["cash"])}'),
+          'Kas via bank ${_rupiah.format(b["bank"])} · Tunai ${_rupiah.format(b["cash"])}'),
       Text(locked
           ? 'Terkunci sampai ${b["through"]}'
           : '${b["remaining"]} belum selesai'),
@@ -282,6 +294,7 @@ class _BooksState extends State<_Books> {
           ]
         ]),
       const Divider(),
+      _ClearingPanel(path, b, write, owner, refresh),
       Text('Mutasi bank · ${b["differences"] ?? 0} berselisih',
           style: Theme.of(context).textTheme.titleMedium),
       Text(
@@ -306,13 +319,22 @@ class _BooksState extends State<_Books> {
             onChanged: (v) => setState(() {
                   differencesOnly = v;
                 })),
-      for (final v in _bookRows(b['rows']).where(
-          (v) => !hasDifferences || !differencesOnly || v['difference'] != 0))
+      if (pinned != null)
+        ListTile(
+            title: const Text('Mutasi dari tindak lanjut'),
+            subtitle: TextButton(
+                onPressed: () => setState(() => pinned = null),
+                child: const Text('Tampilkan semua mutasi'))),
+      for (final v in _bookRows(b['rows']).where((v) =>
+          (pinned == null || pinned == v['id']) &&
+          (!hasDifferences || !differencesOnly || v['difference'] != 0)))
         card(
             v,
             [
               v["account"],
-              if (v["entry"] == "")
+              if (v["batch"] != null)
+                'Alokasi gabungan'
+              else if (v["entry"] == "")
                 _ruleName(v)
               else ...[
                 '${_rupiah.format(v["allocated"] ?? v["amount"])} dialokasikan · ${_delta(v["difference"] ?? 0)}',
@@ -321,7 +343,7 @@ class _BooksState extends State<_Books> {
               ]
             ].join('\n'),
             [
-              if (write) ...[
+              if (write && v['batch'] == null) ...[
                 TextButton(
                     onPressed: () => allocate(v),
                     child:
@@ -339,7 +361,7 @@ class _BooksState extends State<_Books> {
       for (final v in b['entries'])
         card(
             v,
-            '${v["kind"] == "expense" ? "Keluar" : "Masuk"} · ${v["channel"] == "cash" ? "Tunai" : v["channel"] == "bank" ? "Bank" : v["channel"] == "difference" ? "Berselisih" : "Belum ditandai"}',
+            '${v["kind"] == "expense" ? "Keluar" : "Masuk"} · ${v["channel"] == "cash" ? "Tunai" : v["channel"] == "bank" ? "Bank" : v["channel"] == "settled" ? "Alokasi gabungan" : v["channel"] == "difference" ? "Berselisih" : "Belum ditandai"}',
             [
               if (write && (v['channel'] == '' || v['channel'] == 'cash'))
                 button(v['channel'] == '' ? 'cash' : 'unlink', v)

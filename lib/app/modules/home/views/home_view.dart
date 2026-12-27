@@ -308,6 +308,12 @@ class _DashboardState extends State<_Dashboard> {
                       onTap: () => openTariffSchedules(context, widget.estate)),
                 if (widget.estate.canSeeDues)
                   ListTile(
+                      leading: const Icon(Icons.assignment_outlined),
+                      title: const Text('Pusat tindak lanjut'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => openFollow(context, widget.estate)),
+                if (widget.estate.canSeeDues)
+                  ListTile(
                       leading: const Icon(Icons.account_balance_outlined),
                       title: const Text('Rekonsiliasi dan tutup buku'),
                       trailing: const Icon(Icons.chevron_right),

@@ -307,7 +307,10 @@ class _EditTariffState extends State<_EditTariff> {
                           ListTile(
                               contentPadding: EdgeInsets.zero,
                               title: Text('${v["houses"]} · ${v["name"]}'),
-                              subtitle: Text(_targetStatus(v['state']))),
+                              subtitle: Text(v['state'] == 'missing_payer' &&
+                                      v['vacant'] == true
+                                  ? 'Dikonfirmasi kosong'
+                                  : _targetStatus(v['state']))),
                         if (targets.isEmpty)
                           const Text(
                               'Tetapkan rumah ke kelompok ini sebelum mengaktifkan jadwal.')

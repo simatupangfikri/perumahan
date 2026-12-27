@@ -83,7 +83,7 @@ class LinkSceneDelegate: FlutterSceneDelegate {
       if call.method == "saveReceipt", let args = call.arguments as? [String:Any],
         let bytes = args["bytes"] as? FlutterStandardTypedData, let number = args["number"] as? Int {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        let prefix = (args["letter"] as? Bool) == true ? "surat" : "kuitansi"
+        let prefix = (args["letter"] as? Bool) == true ? "surat" : ((args["part"] as? Bool) == true ? "kuitansi-BAG" : "kuitansi")
         let url = folder.appendingPathComponent("\(prefix)-\(number).pdf")
         do {
           try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

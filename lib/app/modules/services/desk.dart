@@ -18,7 +18,9 @@ class _DeskState extends State<_Desk> {
   final service = Get.find<ResidentService>();
   GoClient get api => service.client;
   String get path => '${estatePath(widget.estate.id)}/desk';
-  late String section = widget.section;
+  late String section =
+      widget.section.startsWith('meeting') ? 'meeting' : widget.section;
+  late final tasks = _DecisionFilter(widget.section);
   Future<RowData> load() => api.get('$path?section=${segment(section)}');
   late Future<RowData> board = load();
   late final StreamSubscription<Changes> sub;
@@ -31,6 +33,7 @@ class _DeskState extends State<_Desk> {
     sub = service.sync.updates.listen((e) {
       if (mounted &&
           (e.affects('desk', widget.estate.id) ||
+              e.affects('finance', widget.estate.id) ||
               e.affects('access', widget.estate.id))) {
         reload();
       }
@@ -66,6 +69,9 @@ class _DeskState extends State<_Desk> {
                     : null)
         ],
         extra: Column(children: [
+          if (form['key'] == 'minutes')
+            const Text(
+                'Keputusan tercantum di notulen warga. Saat disimpan, tugas pertama otomatis dikirim kepada pengurus yang dipilih.'),
           for (final v in all)
             if (v['type'] == 'select')
               DropdownButtonFormField<String>(
@@ -210,6 +216,9 @@ class _DeskState extends State<_Desk> {
                                       onPressed: () => submit(form),
                                       child: Text(form['title']))
                               ]),
+                              if (section == 'meeting')
+                                _Decisions(
+                                    data, tasks, '$path/decisions', reload),
                               if (items.isEmpty)
                                 const Padding(
                                     padding: EdgeInsets.all(16),

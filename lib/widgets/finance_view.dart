@@ -110,18 +110,17 @@ Future<void> saveLetter(
 }
 
 Future<void> saveReceipt(
-  BuildContext context,
-  GoClient client,
-  String estate,
-  RowData due,
-) async {
+    BuildContext context, GoClient client, String estate, RowData due,
+    {int? part}) async {
   try {
-    final path = '${estatePath(estate)}/dues/${segment(due['id'])}/receipt';
+    final path =
+        '${estatePath(estate)}/dues/${segment(due['id'])}/receipt${part == null ? '' : '?part=$part'}';
     final Uint8List data = await client.request('GET', path);
     if (!context.mounted) return;
     final result = await _documents.invokeMethod<bool>('saveReceipt', {
       'bytes': data,
-      'number': due['receipt_no'],
+      'number': part ?? due['receipt_no'],
+      if (part != null) 'part': true,
     });
     if (context.mounted && result == true) {
       ScaffoldMessenger.of(

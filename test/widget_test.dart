@@ -207,6 +207,8 @@ void main() {
                 }
               ];
             case 'confirmation':
+              expect(body['expected'], 5000);
+              expect(body['amount'], 3500);
               reference = body['reference'];
               response = {'id': body['id']};
           }
@@ -489,7 +491,9 @@ void main() {
     await tester.pumpAndSettle();
     await tapText('Konfirmasi');
     expect(find.text('Lampirkan bukti transfer'), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField), 'TRF-UJI');
+    expect(find.text('5000'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).first, 'TRF-UJI');
+    await tester.enterText(find.byType(TextFormField).last, '3500');
     await tapText('Simpan');
     expect(find.textContaining('Menunggu verifikasi'), findsOneWidget);
     expect(find.textContaining('TRF-UJI'), findsOneWidget);

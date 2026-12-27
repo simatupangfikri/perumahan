@@ -43,7 +43,7 @@ class _HandoverDirectoryState extends State<_HandoverDirectory> {
     super.initState();
     sub = service.sync.updates.listen((v) {
       if (mounted &&
-          ['dues', 'access', 'houses', 'members', 'desk']
+          ['dues', 'access', 'houses', 'members', 'desk', 'finance']
               .any((key) => v.affects(key, widget.estate.id))) {
         refresh();
       }
@@ -368,6 +368,7 @@ class _HandoverPlanState extends State<_HandoverPlan> {
             .where((d) => picked.contains(d['id']))
             .fold<int>(0, (v, d) => v + (d['amount'] as int));
     final credit = p['balance'] - spent;
+    final reserved = p['reserved'] as int? ?? 0;
     final remaining = p['remaining'] - (archive ? 0 : spent);
     final needsFollow = credit != 0 || remaining != 0;
     final valid = confirmed &&
@@ -437,6 +438,7 @@ class _HandoverPlanState extends State<_HandoverPlan> {
       ],
       heading('Kewajiban penghuni'),
       money('Saldo warga', p['balance']),
+      if (reserved > 0) money('Dicadangkan untuk pengembalian', reserved),
       money('Tunggakan', p['overdue']),
       money('Menunggu verifikasi', p['pending']),
       money('Belum lewat jatuh tempo', p['upcoming']),
@@ -460,7 +462,8 @@ class _HandoverPlanState extends State<_HandoverPlan> {
               value: picked.contains(d['id']),
               onChanged: d['status'] == 'pending' ||
                       (!picked.contains(d['id']) &&
-                          (d['amount'] > credit || picked.length >= 100))
+                          (d['amount'] > credit - reserved ||
+                              picked.length >= 100))
                   ? null
                   : (v) => edit(() {
                         if (v == true) {

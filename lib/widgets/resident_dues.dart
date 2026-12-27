@@ -31,8 +31,9 @@ class ResidentDues extends StatefulWidget {
     required this.rows,
     required this.confirm,
     this.receipt,
+    this.history,
   });
-  final ValueChanged<RowData>? receipt;
+  final ValueChanged<RowData>? receipt, history;
   final List<RowData> rows;
   final ValueChanged<RowData> confirm;
   @override
@@ -60,9 +61,10 @@ class _ResidentDuesState extends State<ResidentDues> {
 
   @override
   Widget build(BuildContext context) {
-    final lateRows =
-        widget.rows.where((item) => overdueDays(item, day) > 0).toList()
-          ..sort((a, b) => (a['due_date'] as String).compareTo(b['due_date']));
+    final lateRows = widget.rows
+        .where((item) => overdueDays(item, day) > 0)
+        .toList()
+      ..sort((a, b) => (a['due_date'] as String).compareTo(b['due_date']));
     final amount = lateRows.fold<int>(
       0,
       (sum, due) => sum + (due['amount'] as int),
@@ -73,15 +75,20 @@ class _ResidentDuesState extends State<ResidentDues> {
       return n > 30
           ? labels[2]
           : n > 7
-          ? labels[1]
-          : labels[0];
+              ? labels[1]
+              : labels[0];
     }
 
-    final visible = filter == 'Semua'
-        ? widget.rows
-        : filter == 'Tunggakan'
-        ? lateRows
-        : lateRows.where((r) => group(r) == filter).toList();
+    final partial = widget.rows
+        .where((row) => row['paid_at'] == null && (row['part_paid'] ?? 0) > 0)
+        .toList();
+    final visible = filter == 'Dibayar sebagian'
+        ? partial
+        : filter == 'Semua'
+            ? widget.rows
+            : filter == 'Tunggakan'
+                ? lateRows
+                : lateRows.where((r) => group(r) == filter).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -89,9 +96,8 @@ class _ResidentDuesState extends State<ResidentDues> {
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            color: amount > 0
-                ? const Color(0xfffff2dd)
-                : const Color(0xffe7f5ed),
+            color:
+                amount > 0 ? const Color(0xfffff2dd) : const Color(0xffe7f5ed),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -102,7 +108,9 @@ class _ResidentDuesState extends State<ResidentDues> {
               ),
               Text(
                 _currency.format(amount),
-                style: Theme.of(context).textTheme.headlineSmall
+                style: Theme.of(context)
+                    .textTheme
+                    .headlineSmall
                     ?.copyWith(fontWeight: FontWeight.bold),
               ),
               Text(
@@ -124,6 +132,8 @@ class _ResidentDuesState extends State<ResidentDues> {
             for (final label in [
               'Semua',
               'Tunggakan',
+              if (partial.isNotEmpty || filter == 'Dibayar sebagian')
+                'Dibayar sebagian',
               ...labels.where(
                 (label) =>
                     label == filter ||
@@ -139,9 +149,11 @@ class _ResidentDuesState extends State<ResidentDues> {
         ),
         const SizedBox(height: 6),
         if (visible.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text('Tidak ada tunggakan untuk pilihan ini.'),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(filter == 'Dibayar sebagian'
+                ? 'Tidak ada tagihan yang baru dibayar sebagian.'
+                : 'Tidak ada tunggakan untuk pilihan ini.'),
           ),
         for (final row in visible)
           DueCard(
@@ -149,6 +161,7 @@ class _ResidentDuesState extends State<ResidentDues> {
             day: day,
             confirm: widget.confirm,
             receipt: widget.receipt,
+            history: widget.history,
           ),
       ],
     );
@@ -162,8 +175,9 @@ class DueCard extends StatelessWidget {
     required this.day,
     required this.confirm,
     this.receipt,
+    this.history,
   });
-  final ValueChanged<RowData>? receipt;
+  final ValueChanged<RowData>? receipt, history;
   final RowData row;
   final DateTime day;
   final ValueChanged<RowData> confirm;
@@ -181,7 +195,7 @@ class DueCard extends StatelessWidget {
           children: [
             Text(row['title'], style: Theme.of(context).textTheme.titleMedium),
             Text(
-              "${_currency.format(row['amount'])} · $status",
+              "${row['paid_at'] == null && (row['part_paid'] ?? 0) > 0 ? 'Sisa ' : ''}${_currency.format(row['paid_at'] == null ? row['amount'] : row['total'] ?? row['amount'])} · $status",
               style: TextStyle(
                 fontWeight: FontWeight.w600,
                 color: days > 0 ? const Color(0xff9a3e18) : null,
@@ -189,6 +203,15 @@ class DueCard extends StatelessWidget {
             ),
             Text("Jatuh tempo ${_date(row['due_date'])}"),
             if (row['unit'] != null) Text("Rumah ${row['unit']}"),
+            if ((row['part_paid'] ?? 0) > 0)
+              Text(
+                  "Total ${_currency.format(row['total'])} · Bertahap ${_currency.format(row['part_paid'])}${row['paid_at'] == null ? '' : ' · Pelunasan ${_currency.format(row['amount'])}'}"),
+            if ((row['part_count'] ?? 0) > 0 && history != null)
+              TextButton(
+                  onPressed: () => history!(row),
+                  child: const Text('Riwayat pembayaran bertahap')),
+            if (row['paid_at'] == null && row['proposed'] != null)
+              Text('Diajukan ${_currency.format(row["proposed"])}'),
             if (row['has_proof'] == true)
               const Text('Bukti transfer terlampir'),
             if (row['receipt_no'] != null && receipt != null)

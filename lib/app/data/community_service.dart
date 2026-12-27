@@ -85,6 +85,8 @@ extension CommunityService on ResidentService {
     await client.post(
         '${estatePath(estate)}/management/dues/${segment(row["id"])}/review', {
       'submitted_at': submitted,
+      if (approve && row['amount'] != null)
+        'amount': row['proposed'] ?? row['amount'],
       'approve': approve,
       'reason': reason.trim()
     });
@@ -93,9 +95,14 @@ extension CommunityService on ResidentService {
   Future<List<RowData>> dues(String estate) =>
       client.rows('${estatePath(estate)}/dues');
   Future<void> confirmDue(String estate, String due, String reference,
-      {String? proof}) async {
-    await client.post('${estatePath(estate)}/dues/${segment(due)}/confirmation',
-        {'reference': reference, if (proof != null) 'proof': proof});
+      {String? proof, int? amount, int? expected}) async {
+    await client
+        .post('${estatePath(estate)}/dues/${segment(due)}/confirmation', {
+      'reference': reference,
+      if (amount != null) 'amount': amount,
+      if (expected != null) 'expected': expected,
+      if (proof != null) 'proof': proof
+    });
   }
 
   Future<List<RowData>> facilities(String estate) =>
@@ -175,7 +182,9 @@ String dueStatus(RowData due) => due['paid_at'] != null
     ? 'Lunas'
     : due['due_confirmations'] != null
         ? 'Menunggu verifikasi'
-        : 'Belum dibayar';
+        : (due['part_paid'] ?? 0) > 0
+            ? 'Dibayar sebagian'
+            : 'Belum dibayar';
 
 Future<List<RowData>> weatherForecast(String code,
     {http.Client? client}) async {

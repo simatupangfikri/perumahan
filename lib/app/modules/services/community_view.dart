@@ -27,7 +27,11 @@ part 'attention.dart';
 part 'review_payment.dart';
 part 'letters.dart';
 part 'desk.dart';
+part 'decisions.dart';
+part 'follow.dart';
 part 'book.dart';
+part 'parts.dart';
+part 'clearing.dart';
 part 'reconciliation.dart';
 part 'handover.dart';
 part 'tariff_schedules.dart';
@@ -213,12 +217,23 @@ class _CommunityViewState extends State<CommunityView> {
       title: 'Konfirmasi pembayaran',
       extra: Column(children: [
         const Text(
-            'Jika satu transfer membayar beberapa tagihan, masukkan referensi yang sama pada setiap tagihan terkait.'),
+            'Untuk pembayaran bertahap, masukkan nominal tahap ini dan referensi berbeda setiap kali transfer. Jika satu transfer membayar beberapa tagihan, masukkan referensi yang sama pada setiap tagihan terkait.'),
         TransferPicker(update: (value) => proof = value)
       ]),
-      fields: const [EntryField('Referensi transfer', maxLength: 200)],
-      save: (fields) =>
-          service.confirmDue(estate.id, due['id'], fields.single, proof: proof),
+      fields: [
+        const EntryField('Referensi transfer', maxLength: 200),
+        EntryField('Nominal untuk tagihan ini (Rp)',
+            value: due['amount'].toString(), validate: (v) {
+          final n = int.tryParse(v);
+          return n == null || n < 1 || n > due['amount']
+              ? 'Isi 1 sampai ${due["amount"]} rupiah.'
+              : null;
+        })
+      ],
+      save: (fields) => service.confirmDue(estate.id, due['id'], fields.first,
+          proof: proof,
+          amount: int.parse(fields.last),
+          expected: due['amount']),
     );
     if (mounted && saved) reload();
   }
@@ -391,6 +406,7 @@ class _CommunityViewState extends State<CommunityView> {
           row: row,
           day: billingDay(DateTime.now()),
           confirm: confirmPayment,
+          history: (r) => _parts(context, service.client, estate.id, r),
         );
       case CommunityMenu.facilities:
         return card(row['name'], facilityInfo(row));
@@ -627,6 +643,8 @@ class _CommunityViewState extends State<CommunityView> {
                         ? rows
                         : rows.where((r) => r['id'] == widget.record).toList(),
                     confirm: confirmPayment,
+                    history: (r) =>
+                        _parts(context, service.client, estate.id, r),
                     receipt: (row) =>
                         saveReceipt(context, service.client, estate.id, row),
                   );

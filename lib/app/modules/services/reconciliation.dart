@@ -302,20 +302,23 @@ class _HistoryState extends State<_BookHistory> {
       ])));
   Widget event(RowData r, RowData snap) => ExpansionTile(
           title: Text(
-              '${_BooksState.names[r["action"]] ?? r["action"]} · ${snap["reference"] ?? (r["action"] == "legacy_unlink" ? "Arsip" : "Tunai")}'),
+              '${_BooksState.names[r["action"]] ?? r["action"]} · ${snap["legs"] != null ? "Alokasi gabungan" : snap["reference"] ?? (r["action"] == "legacy_unlink" ? "Arsip" : "Tunai")}'),
           subtitle: Text('${r["actor"]} · ${_stamp(r["at"])}'),
           expandedCrossAxisAlignment: CrossAxisAlignment.start,
           childrenPadding: const EdgeInsets.all(16),
           children: [
-            if (snap['amount'] != null)
+            for (final l in _bookRows(snap['legs'])) Text(_legLabel(l)),
+            if (snap['legs'] == null && snap['amount'] != null)
               Text(
                   '${snap["day"]} · ${snap["account"]} · ${_rupiah.format(snap["amount"])}'),
             if (r['reason'] != '') Text(r['reason']),
             for (final key in ['before', 'after'])
               if (snap[key] != null) ...[
-                Text(key == 'before'
-                    ? 'Sebelum · ${_delta(snap["old_difference"])}'
-                    : 'Sesudah · ${_delta(snap["difference"])}'),
+                Text(snap['legs'] != null
+                    ? (key == 'before' ? 'Sebelum' : 'Sesudah')
+                    : key == 'before'
+                        ? 'Sebelum · ${_delta(snap["old_difference"])}'
+                        : 'Sesudah · ${_delta(snap["difference"])}'),
                 for (final e in _bookRows(snap[key]))
                   Text([
                     _bookLabel(e),

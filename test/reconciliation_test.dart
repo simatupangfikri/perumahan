@@ -100,6 +100,8 @@ void main() {
 
     await choose(find.text('Buka'));
 
+    await tester.scrollUntilVisible(find.text('Cocokkan'), 180,
+        scrollable: find.byType(Scrollable).first);
     await choose(find.text('Cocokkan'));
     expect(find.text('Sesuai'), findsOneWidget);
     await choose(find.byType(CheckboxListTile).last);
@@ -117,12 +119,17 @@ void main() {
     expect(posts.single['version'], 'v1');
     await tester.drag(find.byType(ListView).last, const Offset(0, 800));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Cocokkan otomatis (1)'), 180,
+        scrollable: find.byType(Scrollable).first);
     await choose(find.text('Cocokkan otomatis (1)'));
     await choose(find.text('Terapkan pilihan'));
     expect(posts.last['bank_ids'], ['bank1']);
     expect(posts.last['action'], 'auto');
     await tester.drag(find.byType(ListView).last, const Offset(0, 800));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+        find.text('Riwayat alokasi dan pembatalan'), 180,
+        scrollable: find.byType(Scrollable).first);
     await choose(find.text('Riwayat alokasi dan pembatalan'));
     await choose(find.textContaining('K123'));
     expect(find.text('Berkas salah'), findsOneWidget);

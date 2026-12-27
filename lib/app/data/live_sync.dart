@@ -24,7 +24,7 @@ class Changes {
   bool priorities(String estate) =>
       affects('access', estate) ||
       events.any((e) => e['estate_id'] == estate && const {
-        'dues', 'reports', 'maintenance', 'reservations', 'emergencies',
+        'finance', 'dues', 'reports', 'maintenance', 'reservations', 'emergencies',
         'visits', 'shifts'
       }.contains(e['topic']));
 

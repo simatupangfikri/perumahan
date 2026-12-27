@@ -13,6 +13,7 @@ const _topics = {
   'posts': 'Forum',
   'letters': 'Surat warga',
   'desk': 'Layanan',
+  'finance': 'Tindak lanjut',
 };
 const _levels = {
   'emergency': 'Darurat',
@@ -33,8 +34,20 @@ void openAttention(BuildContext context, Estate estate, RowData row) {
           (row['section'] as String).isNotEmpty
       ? row['section'] as String
       : null;
+  if (topic == 'finance') {
+    openFollow(context, estate, focus: row['section'] ?? row['kind']);
+    return;
+  }
   if (topic == 'desk') {
-    openDesk(context, estate, row['section'] as String?);
+    final section = row['section'] as String?;
+    openDesk(
+        context,
+        estate,
+        section?.isNotEmpty == true
+            ? section
+            : (row['kind'] ?? '').toString().startsWith('meeting')
+                ? row['kind']
+                : null);
     return;
   }
   if (topic == 'letters') {
@@ -216,7 +229,9 @@ class _ManagementState extends State<_ManagementList> {
     subscription = service.sync.updates.listen((e) {
       if (e.affects(widget.topic, widget.estate.id) ||
           e.affects('access') ||
-          (!dues && e.affects('maintenance', widget.estate.id))) {
+          (!dues &&
+              (e.affects('maintenance', widget.estate.id) ||
+                  e.affects('desk', widget.estate.id)))) {
         reload();
       }
     });
@@ -330,7 +345,7 @@ class _ManagementState extends State<_ManagementList> {
                       title: Text(row['title']),
                       subtitle: dues
                           ? Text(
-                              "${row['name']} · ${_rupiah.format(row['amount'])}\n${dueStatus(row)} · ${row['due_date']}",
+                              "${row['name']} · ${row['paid_at'] == null && (row['part_paid'] ?? 0) > 0 ? 'Sisa ' : ''}${_rupiah.format(row['paid_at'] == null ? row['amount'] : row['total'] ?? row['amount'])}\n${dueStatus(row)} · ${row['due_date']}",
                             )
                           : Column(
                               crossAxisAlignment: CrossAxisAlignment.start,

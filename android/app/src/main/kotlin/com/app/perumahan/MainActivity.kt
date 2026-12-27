@@ -109,7 +109,7 @@ class MainActivity : FlutterActivity() {
                     return@setMethodCallHandler
                 }
                 val intent = if (export) {
-                    val prefix = if (call.argument<Boolean>("letter") == true) "surat" else "kuitansi"
+                    val prefix = if (call.argument<Boolean>("letter") == true) "surat" else if (call.argument<Boolean>("part") == true) "kuitansi-BAG" else "kuitansi"
                     receiptBytes = call.argument<ByteArray>("bytes")
                     Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/pdf")
                         .putExtra(Intent.EXTRA_TITLE, "$prefix-${call.argument<Number>("number")}.pdf")

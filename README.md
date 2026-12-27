@@ -2,6 +2,18 @@
 
 Aplikasi Flutter untuk Android dan iOS. Warga dan pengelola memakai [server Go](../perumahan_backend/README.md) dan SQLite yang sama dengan [web Next.js](../perumahan_web/README.md). Flutter mengakses [API v1](../perumahan_backend/API.md), tanpa mengakses berkas database atau menyertakan kunci server dalam aplikasi. Cuaca tetap berasal dari BMKG dan pemutaran kamera memakai alamat yang diatur pengelola.
 
+## Phase 23
+
+Pilih **Layanan perumahan → Agenda dan suara** atau buka notifikasi keputusan rapat. Pengurus dapat memeriksa tenggat, mencatat kemajuan dan mengajukan hasil beserta bukti internal. Pemilik atau sekretaris menerbitkan ringkasan untuk warga. Gunakan [panduan rapat](../perumahan_web/PHASE-23.md) dan backend dengan [skema 26](../perumahan_backend/OPERATIONS.md#peningkatan-ke-skema-26).
+
+## Phase 22
+
+Di **Iuran**, isi nominal yang dibayar sekarang dan referensi unik per tahap. Pantau sisa serta simpan PDF dari riwayat pembayaran bertahap. Di **Rekonsiliasi**, pemilik dan bendahara dapat menggabungkan transfer lintas periode terbuka, memeriksa saran dan membatalkan kelompok. Pemilik mengatur otomasi selisih. Gunakan [panduan Phase 22](../perumahan_web/PHASE-22.md) dan backend dengan [skema 25](../perumahan_backend/OPERATIONS.md#peningkatan-ke-skema-25).
+
+## Phase 21
+
+Buka **Pusat tindak lanjut** di beranda pemilik, bendahara atau auditor. Gunakan filter jenis tugas, status dan penanggung jawab untuk menemukan kewajiban. Ketuk pemberitahuan untuk membuka riwayat. Pemilik dan bendahara dapat menambahkan bukti dan mencatat pengembalian yang disetujui pengurus lain. Tindakan keuangan memerlukan koneksi ke server Go. Lihat [panduan Phase 21](../perumahan_web/PHASE-21.md) dan [API skema 24](../perumahan_backend/API.md#phase-21).
+
 ## Phase 20
 
 Pemilik membuka **Serah terima penghuni** di beranda. Cari penghuni dengan mengetik nama, email atau alamat lalu tekan tombol cari pada papan ketik. Buka nama penghuni untuk meninjau kewajiban, memilih tujuan, melepas rumah, menonaktifkan akses atau membaca riwayat. Aktifkan **Penghuni nonaktif** untuk menelusuri keputusan sebelumnya. Pratinjau dan penyimpanan memerlukan koneksi ke Go dengan skema 23. [Panduan serah terima](../perumahan_web/PHASE-20.md).
