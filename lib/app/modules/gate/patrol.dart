@@ -151,6 +151,8 @@ class _PatrolPageState extends State<_PatrolPage> {
                 "Ditinjau ${c['reviewer']} · ${_patrolTime(c['reviewed'])}\n${c['review']}"),
           if (c['can_scan']) action('Periksa titik', 'scan', c),
           if (at > 0) button('Lihat bukti', () => evidence(c)),
+          if (c['condition'] == 'incident' && canReviewVideo(widget.estate))
+            VideoButton(estate: widget.estate, source: "patrol:${c['id']}"),
           if (c['can_review']) action('Tindak lanjuti', 'review', c)
         ]));
   }

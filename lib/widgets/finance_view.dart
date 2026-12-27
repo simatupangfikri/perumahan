@@ -16,8 +16,10 @@ class TransferPicker extends StatefulWidget {
     super.key,
     required this.update,
     this.label = 'bukti transfer',
+    this.mandatory = false,
   });
   final String label;
+  final bool mandatory;
   final void Function(String?) update;
   @override
   State<TransferPicker> createState() => _TransferPickerState();
@@ -62,8 +64,8 @@ class _TransferPickerState extends State<TransferPicker> {
                     : 'Ganti ${widget.label}',
               ),
             ),
-            const Text(
-              'Opsional · JPG atau PNG hingga 2 MB dan 8 megapiksel. Tutupi data yang tidak perlu.',
+            Text(
+              "${widget.mandatory ? 'Wajib' : 'Opsional'} · JPG atau PNG hingga 2 MB dan 8 megapiksel. Tutupi data yang tidak perlu.",
             ),
             if (error != null)
               Text(

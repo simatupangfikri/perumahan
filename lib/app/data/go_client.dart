@@ -222,6 +222,11 @@ class GoClient {
         } catch (_) {}
         throw ApiError(msg ?? 'Permintaan gagal.', result.statusCode);
       }
+      if (result.headers['content-type'] == 'video/mp4' &&
+          path.endsWith('/recordings') &&
+          result.bodyBytes.length <= 12 * 1024 * 1024) {
+        return result.bodyBytes;
+      }
       if (result.headers['content-type'] == 'image/jpeg' &&
           (path.contains('/service-photos/') ||
               Uri.parse(path).path.endsWith('/proof') ||

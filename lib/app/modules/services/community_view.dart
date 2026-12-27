@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../cctv/views/recordings.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -28,6 +29,8 @@ part 'review_payment.dart';
 part 'letters.dart';
 part 'desk.dart';
 part 'supply.dart';
+part 'water.dart';
+part 'water_forms.dart';
 part 'facility_ledger.dart';
 part 'decisions.dart';
 part 'follow.dart';

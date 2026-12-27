@@ -50,6 +50,72 @@ class MainActivity : FlutterActivity() {
         }.start()
     }
 
+    private var footage: android.app.Dialog? = null
+    private val clipDirectory get() = java.io.File(cacheDir, "incident-playback")
+
+    private fun openFootage(bytes: ByteArray?, reply: MethodChannel.Result) {
+        if (bytes == null || bytes.size !in 1..12582912 || footage != null || isFinishing) {
+            reply.error("video", "Klip tidak tersedia.", null)
+            return
+        }
+        val dialog = android.app.Dialog(this, android.R.style.Theme_Material_NoActionBar)
+        val video = android.widget.VideoView(this)
+        val controls = android.widget.MediaController(this)
+        val layout = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            addView(android.widget.Button(context).apply {
+                text = "Tutup rekaman"
+                setOnClickListener { dialog.dismiss() }
+            })
+            addView(video, android.widget.LinearLayout.LayoutParams(-1, 0, 1f))
+        }
+        val file = java.io.File(clipDirectory, java.util.UUID.randomUUID().toString() + ".mp4")
+        dialog.setContentView(layout)
+        dialog.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        dialog.setOnDismissListener {
+            controls.hide()
+            video.stopPlayback()
+            file.delete()
+            footage = null
+        }
+        footage = dialog
+        Thread {
+            try {
+                clipDirectory.mkdirs()
+                file.writeBytes(bytes)
+                runOnUiThread {
+                    if (isFinishing || isDestroyed || footage != dialog) {
+                        file.delete()
+                        reply.error("video", "Pemutar sudah ditutup.", null)
+                    } else {
+                        video.setMediaController(controls)
+                        video.setOnErrorListener { _, _, _ ->
+                            android.widget.Toast.makeText(this, "Format video tidak didukung.", android.widget.Toast.LENGTH_LONG).show()
+                            dialog.dismiss()
+                            true
+                        }
+                        video.setOnPreparedListener { video.start() }
+                        dialog.show()
+                        video.setVideoPath(file.absolutePath)
+                        reply.success(null)
+                    }
+                }
+            } catch (_: Exception) {
+                file.delete()
+                runOnUiThread {
+                    footage = null
+                    reply.error("video", "Klip tidak dapat dibuka.", null)
+                }
+            }
+        }.start()
+    }
+
+    override fun onStop() {
+        footage?.dismiss()
+        footage = null
+        super.onStop()
+    }
+
     private val companionPackage get() = "$packageName.push"
     private var pairing: MethodChannel.Result? = null
     private fun trustedReceiver() = packageManager.checkSignatures(packageName, companionPackage) == PackageManager.SIGNATURE_MATCH
@@ -97,10 +163,15 @@ class MainActivity : FlutterActivity() {
                 reply.success(consumeLink(intent))
             } else reply.notImplemented()
         }
+        clipDirectory.listFiles()?.forEach { if (it.extension == "mp4") it.delete() }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "perumahan/documents")
             .setMethodCallHandler { call, result ->
                 if (fileReply != null) {
                     result.error("busy", "Pemilih file masih terbuka.", null)
+                    return@setMethodCallHandler
+                }
+                if (call.method == "playClip") {
+                    openFootage(call.arguments as? ByteArray, result)
                     return@setMethodCallHandler
                 }
                 val export = call.method == "saveReceipt"

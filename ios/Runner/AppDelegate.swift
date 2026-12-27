@@ -1,7 +1,66 @@
+import AVKit
 import Flutter
 import UIKit
 import UniformTypeIdentifiers
 import UserNotifications
+
+// Present clips inside the app. Only a private, protected temporary file is used.
+private final class IncidentPlayer: UIViewController {
+  static var folder: URL {
+    FileManager.default.temporaryDirectory.appendingPathComponent("incident-playback", isDirectory: true)
+  }
+  private let clip: URL
+  private let viewer = AVPlayerViewController()
+
+  init(data: Data) throws {
+    try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
+    clip = Self.folder.appendingPathComponent(UUID().uuidString + ".mp4")
+    try data.write(to: clip, options: [.atomic, .completeFileProtection])
+    super.init(nibName: nil, bundle: nil)
+    modalPresentationStyle = .fullScreen
+  }
+
+  required init?(coder: NSCoder) { return nil }
+
+  override func viewDidLoad() {
+    super.viewDidLoad()
+    view.backgroundColor = .black
+    let close = UIButton(type: .system)
+    close.setTitle("Tutup rekaman", for: .normal)
+    close.setTitleColor(.white, for: .normal)
+    close.addTarget(self, action: #selector(finish), for: .touchUpInside)
+    viewer.player = AVPlayer(url: clip)
+    viewer.player?.allowsExternalPlayback = false
+    viewer.allowsPictureInPicturePlayback = false
+    addChild(viewer)
+    view.addSubview(viewer.view)
+    viewer.didMove(toParent: self)
+    view.addSubview(close)
+    close.translatesAutoresizingMaskIntoConstraints = false
+    viewer.view.translatesAutoresizingMaskIntoConstraints = false
+    NSLayoutConstraint.activate([
+      close.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+      close.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 16),
+      close.heightAnchor.constraint(equalToConstant: 48),
+      viewer.view.topAnchor.constraint(equalTo: close.bottomAnchor),
+      viewer.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      viewer.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      viewer.view.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
+    ])
+    NotificationCenter.default.addObserver(self, selector: #selector(finish),
+       name: UIApplication.didEnterBackgroundNotification, object: nil)
+    viewer.player?.play()
+  }
+
+  @objc private func finish() {
+    viewer.player?.pause()
+    viewer.player = nil
+    try? FileManager.default.removeItem(at: clip)
+    dismiss(animated: true)
+  }
+
+  deinit { try? FileManager.default.removeItem(at: clip) }
+}
 
 class LinkSceneDelegate: FlutterSceneDelegate {
   override func scene(_ scene: UIScene, willConnectTo session: UISceneSession,
@@ -69,6 +128,7 @@ class LinkSceneDelegate: FlutterSceneDelegate {
       reply(self.pendingLink)
       self.pendingLink = nil
     }
+    try? FileManager.default.removeItem(at: IncidentPlayer.folder)
     let documents = FlutterMethodChannel(name: "perumahan/documents",
       binaryMessenger: engineBridge.applicationRegistrar.messenger())
     documents.setMethodCallHandler { [weak self] call, reply in
@@ -77,6 +137,16 @@ class LinkSceneDelegate: FlutterSceneDelegate {
         .flatMap({ $0.windows }).first(where: { $0.isKeyWindow })?.rootViewController,
         root.presentedViewController == nil else {
         reply(FlutterError(code: "busy", message: "Pemilih file belum siap.", details: nil))
+        return
+      }
+      if call.method == "playClip" {
+        guard let bytes = call.arguments as? FlutterStandardTypedData, (1...12582912).contains(bytes.data.count),
+          let player = try? IncidentPlayer(data: bytes.data) else {
+          reply(FlutterError(code: "video", message: "Klip tidak dapat dibuka.", details: nil))
+          return
+        }
+        root.present(player, animated: true)
+        reply(nil)
         return
       }
       let picker: UIDocumentPickerViewController

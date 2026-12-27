@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../cctv/views/recordings.dart';
 import 'dart:typed_data';
 import 'dart:convert';
 import 'package:flutter/foundation.dart' show compute;
@@ -428,6 +429,8 @@ class _GateViewState extends State<GateView> {
             v['note'],
           ],
           [
+            if (canReviewVideo(estate))
+              VideoButton(estate: estate, source: "sos:${v['id']}"),
             if (!closed) ...[
               if (staff && !own && RegExp(r'^\+?[\d -]+$').hasMatch(phone))
                 TextButton(

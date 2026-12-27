@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'recordings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
@@ -44,6 +45,7 @@ class CctvView extends GetView<CctvController> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _securityBanner(),
+                    if (canReviewVideo(estate)) VideoButton(estate: estate),
                     SizedBox(height: 20.h),
                     GetBuilder<CctvController>(
                         autoRemove: false,

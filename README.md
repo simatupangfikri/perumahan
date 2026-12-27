@@ -2,6 +2,16 @@
 
 Aplikasi Flutter untuk Android dan iOS. Warga dan pengelola memakai [server Go](../perumahan_backend/README.md) dan SQLite yang sama dengan [web Next.js](../perumahan_web/README.md). Flutter mengakses [API v1](../perumahan_backend/API.md), tanpa mengakses berkas database atau menyertakan kunci server dalam aplikasi. Cuaca tetap berasal dari BMKG dan pemutaran kamera memakai alamat yang diatur pengelola.
 
+## Phase 28
+
+Buka **CCTV → Rekaman & arsip** atau pilih **Rekaman CCTV** dari laporan keamanan pengelola, SOS atau temuan patroli. Pengelola dan koordinator keamanan aktif dapat menelusuri Frigate, melihat klip dan menyimpan tindak lanjut sesuai hak akses. Android memakai VideoView dan iOS memakai AVPlayer. Pemutaran menggunakan berkas sementara privat. Impor manual MP4 dan penghapusan klip tersedia di web pengelola.
+
+Gunakan [panduan CCTV](../perumahan_web/PHASE-28.md) bersama [backend skema 31](../perumahan_backend/OPERATIONS.md#peningkatan-ke-skema-31). Uji layar dengan `flutter test test/recordings_test.dart` dan verifikasi codec menggunakan perangkat sasaran sebelum distribusi.
+
+## Phase 27
+
+Buka **Layanan → Meter air** atau pilih prioritas meter di dasbor. Pengelola dapat memfilter rumah per bulan, menetapkan tarif bertingkat, mencatat penggantian dengan foto, melihat pratinjau dan memverifikasi pemakaian. Warga melihat riwayat untuk akun mereka. Gunakan [backend skema 30](../perumahan_backend/OPERATIONS.md#peningkatan-ke-skema-30) dan [panduan meter air](../perumahan_web/PHASE-27.md).
+
 ## Phase 26
 
 Pilih **Pos keamanan → Patroli**. Pengelola dan koordinator dapat mengatur rute, menampilkan QR, menjadwalkan putaran pada piket dan meninjau bukti. Petugas absen masuk lalu memotret QR dan kondisi lokasi secara terpisah. Izinkan kamera dan pastikan terhubung ke backend skema 29. Pembacaan QR berlangsung di perangkat. Pemindaian tersimpan setelah server menerima bukti. Periksa notifikasi **Jadwal piket**. Lihat [panduan patroli](../perumahan_web/PHASE-26.md).

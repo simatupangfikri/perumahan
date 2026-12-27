@@ -45,7 +45,7 @@ void openAttention(BuildContext context, Estate estate, RowData row) {
         estate,
         section?.isNotEmpty == true
             ? section
-            : ['meeting', 'stock'].any((prefix) =>
+            : ['meeting', 'stock', 'utility'].any((prefix) =>
                     (row['kind'] ?? '').toString().startsWith(prefix))
                 ? row['kind']
                 : null);
@@ -359,6 +359,11 @@ class _ManagementState extends State<_ManagementList> {
                                 ),
                                 if (row['cycle'] != null)
                                   ReportSummary(row: row),
+                                if (row['category'] == 'Keamanan' &&
+                                    widget.estate.role == 'owner')
+                                  VideoButton(
+                                      estate: widget.estate,
+                                      source: "report:${row['id']}"),
                               ],
                             ),
                     ),
