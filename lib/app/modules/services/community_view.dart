@@ -27,6 +27,7 @@ part 'attention.dart';
 part 'review_payment.dart';
 part 'letters.dart';
 part 'desk.dart';
+part 'supply.dart';
 part 'facility_ledger.dart';
 part 'decisions.dart';
 part 'follow.dart';

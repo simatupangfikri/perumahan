@@ -2,6 +2,14 @@
 
 Aplikasi Flutter untuk Android dan iOS. Warga dan pengelola memakai [server Go](../perumahan_backend/README.md) dan SQLite yang sama dengan [web Next.js](../perumahan_web/README.md). Flutter mengakses [API v1](../perumahan_backend/API.md), tanpa mengakses berkas database atau menyertakan kunci server dalam aplikasi. Cuaca tetap berasal dari BMKG dan pemutaran kamera memakai alamat yang diatur pengelola.
 
+## Phase 26
+
+Pilih **Pos keamanan → Patroli**. Pengelola dan koordinator dapat mengatur rute, menampilkan QR, menjadwalkan putaran pada piket dan meninjau bukti. Petugas absen masuk lalu memotret QR dan kondisi lokasi secara terpisah. Izinkan kamera dan pastikan terhubung ke backend skema 29. Pembacaan QR berlangsung di perangkat. Pemindaian tersimpan setelah server menerima bukti. Periksa notifikasi **Jadwal piket**. Lihat [panduan patroli](../perumahan_web/PHASE-26.md).
+
+## Phase 25
+
+Di **Layanan → Persediaan dan pengadaan**, buka stok, pesanan, vendor, tiket atau riwayat. Pengelola dapat membuat pesanan dari penawaran dan menyertakan foto untuk penerimaan serta faktur. Bendahara aktif dapat memeriksa mutasi. Perubahan memerlukan koneksi ke backend skema 28. Setelah konflik versi, muat ulang dan periksa transaksi terakhir. Lihat [alur lengkap](../perumahan_web/PHASE-25.md) dan [API](../perumahan_backend/API.md#phase-25).
+
 ## Phase 24
 
 Di **Booking**, **Fasilitas** atau **Riwayat reservasi**, pilih **Daftar tunggu dan deposit**. Periksa batas waktu giliran dalam WIB. Dari kartu deposit, ketuk nama fasilitas untuk melihat saldo tersedia, pengembalian, potongan serta bukti. Gunakan [panduan reservasi](../perumahan_web/PHASE-24.md) dan [backend skema 27](../perumahan_backend/OPERATIONS.md#peningkatan-ke-skema-27).

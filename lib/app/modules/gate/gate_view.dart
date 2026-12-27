@@ -1,4 +1,8 @@
 import 'dart:async';
+import 'dart:typed_data';
+import 'dart:convert';
+import 'package:flutter/foundation.dart' show compute;
+import 'package:image_picker/image_picker.dart';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -14,6 +18,9 @@ import '../../data/resident_service.dart';
 import '../../services/auth_service.dart';
 import 'emergency.dart';
 import 'pass.dart';
+
+part 'patrol.dart';
+part 'patrol_forms.dart';
 
 const _menus = {
   'visits': 'Tamu',
@@ -36,7 +43,9 @@ String _time(String raw) =>
 void openGate(BuildContext context, Estate estate, [String topic = 'visits']) {
   Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => GateView(estate: estate, initial: topic),
+      builder: (_) => topic == 'patrol'
+          ? _PatrolPage(estate)
+          : GateView(estate: estate, initial: topic),
     ),
   );
 }
@@ -469,6 +478,11 @@ class _GateViewState extends State<GateView> {
                 Wrap(
                   spacing: 6,
                   children: [
+                    if (staff)
+                      ActionChip(
+                          label: const Text('Patroli'),
+                          avatar: const Icon(Icons.route_outlined),
+                          onPressed: () => openGate(context, estate, 'patrol')),
                     for (final m in _menus.entries)
                       if (m.key != 'shifts' || staff)
                         ChoiceChip(

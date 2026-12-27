@@ -29,6 +29,7 @@ class MaintenanceService {
     String? day,
     String? category,
     String? photo,
+    bool serviceOnly = false,
   }) async {
     await service.client.request(
       'PUT',
@@ -37,6 +38,7 @@ class MaintenanceService {
         'revision': ticket['revision'],
         'action': action,
         'note': note,
+        if (serviceOnly) 'service_only': true,
         if (photo != null) 'photo': photo,
         if (amount != null) 'amount': amount,
         if (day != null) 'day': day,
@@ -64,6 +66,8 @@ const workActions = {
   'cost': 'Tambah biaya',
 };
 const workEvents = {
+  'materials': 'Mutasi suku cadang',
+  'quote': 'Penawaran vendor',
   'start': 'Pekerjaan dimulai',
   'submit': 'Hasil dikirim',
   'return': 'Dikembalikan',
@@ -81,8 +85,7 @@ bool workPending(RowData t) =>
 
 List<String> availableActions(RowData ticket, bool owner) {
   final status = ticket['status'];
-  final assigned =
-      (ticket['technician_id'] ?? '') != '' ||
+  final assigned = (ticket['technician_id'] ?? '') != '' ||
       (ticket['vendor_id'] ?? '') != '';
   return [
     if (status == 'open' && (!owner || assigned)) 'start',

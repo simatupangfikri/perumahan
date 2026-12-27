@@ -24,6 +24,16 @@ String? decodePass(Uint8List bytes) {
       : null;
 }
 
+String? decodePatrolCode(Uint8List bytes) {
+  final value = decodeQrText(bytes);
+  return value != null && RegExp(r'^PH-PATROL-1:[0-9a-f]{64}$').hasMatch(value)
+      ? value
+      : null;
+}
+
+Widget patrolMatrix(String code) => AspectRatio(
+    aspectRatio: 1, child: CustomPaint(painter: _PassPainter(code)));
+
 class _PassPainter extends CustomPainter {
   _PassPainter(String code) : matrix = passMatrix(code);
   final QrImage matrix;

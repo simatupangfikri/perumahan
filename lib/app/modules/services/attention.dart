@@ -45,7 +45,8 @@ void openAttention(BuildContext context, Estate estate, RowData row) {
         estate,
         section?.isNotEmpty == true
             ? section
-            : (row['kind'] ?? '').toString().startsWith('meeting')
+            : ['meeting', 'stock'].any((prefix) =>
+                    (row['kind'] ?? '').toString().startsWith(prefix))
                 ? row['kind']
                 : null);
     return;
@@ -55,7 +56,10 @@ void openAttention(BuildContext context, Estate estate, RowData row) {
     return;
   }
   if (_topics[topic] == 'Keamanan') {
-    openGate(context, estate, topic);
+    final patrol = topic == 'shifts' &&
+        (row['section'] == 'patrol' ||
+            (row['kind'] ?? '').toString().startsWith('patrol_'));
+    openGate(context, estate, patrol ? 'patrol' : topic);
     return;
   }
   if (estate.role == 'owner' &&

@@ -1,9 +1,17 @@
+import 'dart:typed_data';
+
 import 'resident_service.dart';
 
 class GateService {
   GateService(this.service, String estate) : base = estatePath(estate);
   final ResidentService service;
   final String base;
+  Future<RowData> patrols() => service.client.get('$base/patrols');
+  Future<RowData> pointCode(String id) =>
+      service.client.get('$base/patrols/${segment(id)}/code');
+  Future<Uint8List> patrolPhoto(String id) async =>
+      await service.client.request('GET', '$base/patrols/${segment(id)}/image')
+          as Uint8List;
   Future<List<RowData>> rows(String topic) =>
       service.client.rows('$base/$topic');
   Future<RowData> create(String topic, RowData body) =>

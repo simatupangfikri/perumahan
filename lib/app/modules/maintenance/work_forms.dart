@@ -49,11 +49,11 @@ Future<bool> editWork(
       if (a['active'] == true) a['id'] as String: "${a['code']} · ${a['name']}",
   };
   Map<String, String> choices(String kind) => {
-    '': 'Belum dipilih',
-    for (final p in workRows(data, 'providers'))
-      if (p['kind'] == kind && p['active'] == true)
-        p['id'] as String: "${p['name']} · ${p['specialty']}",
-  };
+        '': 'Belum dipilih',
+        for (final p in workRows(data, 'providers'))
+          if (p['kind'] == kind && p['active'] == true)
+            p['id'] as String: "${p['name']} · ${p['specialty']}",
+      };
   String asset = ticket?['asset_id'] ?? assets.keys.first;
   String tech = ticket?['technician_id'] ?? '';
   String vendor = ticket?['vendor_id'] ?? '';
@@ -129,6 +129,7 @@ Future<bool> actOnWork(
   String today,
 ) {
   String? photo;
+  var serviceOnly = false;
   final cost = action == 'cost' || action == 'complete';
   var category = 'Infrastruktur';
   return editEntry(
@@ -136,16 +137,16 @@ Future<bool> actOnWork(
     title: workActions[action]!,
     submit: cost
         ? action == 'complete'
-              ? 'Selesaikan dan simpan'
-              : 'Catat pengeluaran'
+            ? 'Selesaikan dan simpan'
+            : 'Catat pengeluaran'
         : 'Konfirmasi',
     fields: [
       EntryField(
         action == 'submit'
             ? 'Hasil pekerjaan'
             : action == 'return' || action == 'cancel'
-            ? 'Alasan'
-            : 'Catatan',
+                ? 'Alasan'
+                : 'Catatan',
         optional: action == 'complete' || action == 'start',
         lines: 3,
         maxLength: 600,
@@ -195,8 +196,17 @@ Future<bool> actOnWork(
             (v) => category = v,
           ),
           Text(
-            'Nominal positif langsung dicatat sebagai pengeluaran kas tanggal $today (WIB).',
+            'Biaya tanggal $today (WIB) mengikuti batas persetujuan kas.',
           ),
+          if (ticket['materials'] == true)
+            StatefulBuilder(
+                builder: (context, refresh) => CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                        'Biaya tambahan hanya untuk jasa di luar pembelian barang. Isi 0 saat menyelesaikan tanpa biaya jasa.'),
+                    value: serviceOnly,
+                    onChanged: (checked) =>
+                        refresh(() => serviceOnly = checked == true))),
         ],
       ],
     ),
@@ -205,6 +215,7 @@ Future<bool> actOnWork(
       action,
       note: values.first,
       photo: photo,
+      serviceOnly: serviceOnly,
       amount: cost ? int.parse(values[1]) : null,
       day: cost ? today : null,
       category: cost ? category : null,

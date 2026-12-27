@@ -9,6 +9,7 @@ import '../../../widgets/remote_section.dart';
 import '../../data/maintenance_service.dart';
 import '../../data/resident_service.dart';
 import '../services/amenity_details.dart';
+import '../services/community_view.dart' show openDesk;
 import 'work_forms.dart';
 
 class MaintenanceView extends StatefulWidget {
@@ -367,6 +368,12 @@ class _MaintenanceState extends State<MaintenanceView> {
         appBar: AppBar(
           title: const Text('Operasional'),
           actions: [
+            if (widget.estate.role == 'owner' ||
+                widget.estate.duty == 'treasurer')
+              IconButton(
+                  onPressed: () => openDesk(context, widget.estate, 'stock'),
+                  tooltip: 'Persediaan dan pengadaan',
+                  icon: const Icon(Icons.inventory_2_outlined)),
             IconButton(
               onPressed: reload,
               tooltip: 'Muat ulang',

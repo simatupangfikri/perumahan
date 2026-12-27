@@ -18,8 +18,12 @@ class _DeskState extends State<_Desk> {
   final service = Get.find<ResidentService>();
   GoClient get api => service.client;
   String get path => '${estatePath(widget.estate.id)}/desk';
-  late String section =
-      widget.section.startsWith('meeting') ? 'meeting' : widget.section;
+  late String section = widget.section.startsWith('stock')
+      ? 'stock'
+      : widget.section.startsWith('meeting')
+          ? 'meeting'
+          : widget.section;
+  late final stock = _SupplyFilter(widget.section);
   late final tasks = _DecisionFilter(widget.section);
   Future<RowData> load() => api.get('$path?section=${segment(section)}');
   late Future<RowData> board = load();
@@ -34,6 +38,8 @@ class _DeskState extends State<_Desk> {
       if (mounted &&
           (e.affects('desk', widget.estate.id) ||
               e.affects('finance', widget.estate.id) ||
+              (section == 'stock' &&
+                  e.affects('maintenance', widget.estate.id)) ||
               (section == 'facility' &&
                   ['slots', 'reservations', 'facilities']
                       .any((topic) => e.affects(topic, widget.estate.id))) ||
@@ -182,7 +188,9 @@ class _DeskState extends State<_Desk> {
                 }
                 if (s.hasError) return Center(child: Text(appError(s.error!)));
                 final data = s.data!;
-                final items = (data['items'] as List).cast<RowData>();
+                final items = data['supply'] != null
+                    ? <RowData>[]
+                    : (data['items'] as List).cast<RowData>();
                 return ListView.builder(
                     padding: const EdgeInsets.all(16),
                     itemCount: items.length + 1,
@@ -230,18 +238,22 @@ class _DeskState extends State<_Desk> {
                               if (section == 'facility')
                                 const Text(
                                     'Deposit dicatat terpisah dari kas.'),
-                              Wrap(spacing: 8, children: [
-                                for (final form in data['forms'])
-                                  OutlinedButton(
-                                      onPressed: () => submit(form),
-                                      child: Text(form['title']))
-                              ]),
+                              if (data['supply'] != null)
+                                _Supply(
+                                    data, stock, path, submit, image, reload)
+                              else
+                                Wrap(spacing: 8, children: [
+                                  for (final form in data['forms'])
+                                    OutlinedButton(
+                                        onPressed: () => submit(form),
+                                        child: Text(form['title']))
+                                ]),
                               if (section == 'facility')
                                 _FacilityLedger(data, submit, image, reload),
                               if (section == 'meeting')
                                 _Decisions(
                                     data, tasks, '$path/decisions', reload),
-                              if (items.isEmpty)
+                              if (items.isEmpty && data['supply'] == null)
                                 const Padding(
                                     padding: EdgeInsets.all(16),
                                     child: Text('Belum ada catatan.'))
