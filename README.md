@@ -2,6 +2,10 @@
 
 Aplikasi Flutter untuk Android dan iOS. Warga dan pengelola memakai [server Go](../perumahan_backend/README.md) dan SQLite yang sama dengan [web Next.js](../perumahan_web/README.md). Flutter mengakses [API v1](../perumahan_backend/API.md), tanpa mengakses berkas database atau menyertakan kunci server dalam aplikasi. Cuaca tetap berasal dari BMKG dan pemutaran kamera memakai alamat yang diatur pengelola.
 
+## Phase 24
+
+Di **Booking**, **Fasilitas** atau **Riwayat reservasi**, pilih **Daftar tunggu dan deposit**. Periksa batas waktu giliran dalam WIB. Dari kartu deposit, ketuk nama fasilitas untuk melihat saldo tersedia, pengembalian, potongan serta bukti. Gunakan [panduan reservasi](../perumahan_web/PHASE-24.md) dan [backend skema 27](../perumahan_backend/OPERATIONS.md#peningkatan-ke-skema-27).
+
 ## Phase 23
 
 Pilih **Layanan perumahan → Agenda dan suara** atau buka notifikasi keputusan rapat. Pengurus dapat memeriksa tenggat, mencatat kemajuan dan mengajukan hasil beserta bukti internal. Pemilik atau sekretaris menerbitkan ringkasan untuk warga. Gunakan [panduan rapat](../perumahan_web/PHASE-23.md) dan backend dengan [skema 26](../perumahan_backend/OPERATIONS.md#peningkatan-ke-skema-26).

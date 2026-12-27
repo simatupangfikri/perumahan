@@ -34,6 +34,9 @@ class _DeskState extends State<_Desk> {
       if (mounted &&
           (e.affects('desk', widget.estate.id) ||
               e.affects('finance', widget.estate.id) ||
+              (section == 'facility' &&
+                  ['slots', 'reservations', 'facilities']
+                      .any((topic) => e.affects(topic, widget.estate.id))) ||
               e.affects('access', widget.estate.id))) {
         reload();
       }
@@ -46,18 +49,18 @@ class _DeskState extends State<_Desk> {
     super.dispose();
   }
 
-  Future<void> submit(RowData form) async {
+  Future<void> submit(RowData form, [String? preset]) async {
     final all = (form['fields'] as List).cast<RowData>();
     final entries =
         all.where((f) => !['select', 'image'].contains(f['type'])).toList();
-    final selected = <String, String>{};
-    String? photo, token;
+    final selected = <String, String>{if (preset != null) 'ref': preset};
+    String? photo, token, message;
     final ok = await editEntry(context,
         title: form['title'],
         fields: [
           for (final v in entries)
             EntryField(v['label'],
-                maxLength: 500,
+                maxLength: v['key'] == 'reference' ? 80 : 500,
                 date: v['type'] == 'date',
                 past: true,
                 password: v['type'] == 'password',
@@ -69,12 +72,25 @@ class _DeskState extends State<_Desk> {
                     : null)
         ],
         extra: Column(children: [
+          if (form['key'] == 'deposit')
+            const Text(
+                'Penerimaan akan tercatat di kas. Lampirkan bukti transaksi dan gunakan referensi unik.'),
+          if (form['key'] == 'refund_deposit')
+            const Text(
+                'Kembalikan sebagian atau seluruh sisa saldo. Bila perlu persetujuan, dana dicadangkan sampai pengurus lain memeriksa pengajuan di Rekonsiliasi.'),
+          if (form['key'] == 'deduct_deposit')
+            const Text(
+                'Potongan mengurangi saldo tanpa menambah kas lagi. Pemesan dapat melihat alasan dan bukti.'),
+          if (form['key'] == 'confirm_wait')
+            const Text(
+                'Fasilitas dengan persetujuan manual tetap memerlukan persetujuan pengelola.'),
           if (form['key'] == 'minutes')
             const Text(
                 'Keputusan tercantum di notulen warga. Saat disimpan, tugas pertama otomatis dikirim kepada pengurus yang dipilih.'),
           for (final v in all)
             if (v['type'] == 'select')
               DropdownButtonFormField<String>(
+                  initialValue: selected[v['key']],
                   isExpanded: true,
                   decoration: InputDecoration(
                       labelText: v['label'],
@@ -100,6 +116,9 @@ class _DeskState extends State<_Desk> {
               TransferPicker(
                   update: (value) => photo = value, label: 'foto lampiran')
         ]), save: (values) async {
+      if (photo == null && all.any((v) => v['type'] == 'image')) {
+        throw const ApiError('Lampirkan foto terlebih dahulu.');
+      }
       final res = await api.post(path, {
         'section': section,
         'action': form['key'],
@@ -110,6 +129,7 @@ class _DeskState extends State<_Desk> {
         if (photo != null) 'proof': photo
       });
       token = res['invitation_token'] as String?;
+      message = res['message'] as String?;
     });
     if (!mounted || !ok) return;
     reload();
@@ -126,7 +146,7 @@ class _DeskState extends State<_Desk> {
                   ]));
     } else {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Tersimpan.')));
+          .showSnackBar(SnackBar(content: Text(message ?? 'Tersimpan.')));
     }
   }
 
@@ -216,6 +236,8 @@ class _DeskState extends State<_Desk> {
                                       onPressed: () => submit(form),
                                       child: Text(form['title']))
                               ]),
+                              if (section == 'facility')
+                                _FacilityLedger(data, submit, image, reload),
                               if (section == 'meeting')
                                 _Decisions(
                                     data, tasks, '$path/decisions', reload),

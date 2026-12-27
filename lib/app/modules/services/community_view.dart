@@ -27,6 +27,7 @@ part 'attention.dart';
 part 'review_payment.dart';
 part 'letters.dart';
 part 'desk.dart';
+part 'facility_ledger.dart';
 part 'decisions.dart';
 part 'follow.dart';
 part 'book.dart';
@@ -429,6 +430,8 @@ class _CommunityViewState extends State<CommunityView> {
                   : 'Sedang berlangsung'
             else if (mine)
               "Pesanan saya · ${reservationLabels[row['status']] ?? 'Disetujui'}"
+            else if (row['offer_until'] != null)
+              'Giliran Anda sampai ${_facilityWhen(row["offer_until"])}'
             else if (booked)
               'Sudah dipesan'
             else if (started)
@@ -533,6 +536,15 @@ class _CommunityViewState extends State<CommunityView> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if ([
+              CommunityMenu.booking,
+              CommunityMenu.facilities,
+              CommunityMenu.reservations
+            ].contains(menu))
+              OutlinedButton.icon(
+                  onPressed: () => openDesk(context, estate, 'facility'),
+                  icon: const Icon(Icons.hourglass_bottom),
+                  label: const Text('Daftar tunggu dan deposit')),
             if (menu == CommunityMenu.booking)
               Wrap(
                 spacing: 8,
