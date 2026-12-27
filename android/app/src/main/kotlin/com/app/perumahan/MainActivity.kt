@@ -174,7 +174,8 @@ class MainActivity : FlutterActivity() {
                     openFootage(call.arguments as? ByteArray, result)
                     return@setMethodCallHandler
                 }
-                val export = call.method == "saveReceipt"
+                val history = call.method == "saveHistory"
+                val export = history || call.method == "saveReceipt"
                 if (!export && call.method != "pickProof") {
                     result.notImplemented()
                     return@setMethodCallHandler
@@ -182,8 +183,9 @@ class MainActivity : FlutterActivity() {
                 val intent = if (export) {
                     val prefix = if (call.argument<Boolean>("letter") == true) "surat" else if (call.argument<Boolean>("part") == true) "kuitansi-BAG" else "kuitansi"
                     receiptBytes = call.argument<ByteArray>("bytes")
-                    Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/pdf")
-                        .putExtra(Intent.EXTRA_TITLE, "$prefix-${call.argument<Number>("number")}.pdf")
+                    val number = call.argument<Number>("number")
+                    Intent(Intent.ACTION_CREATE_DOCUMENT).setType(if (history) "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" else "application/pdf")
+                        .putExtra(Intent.EXTRA_TITLE, if (history) "riwayat-$number.xlsx" else "$prefix-$number.pdf")
                 } else {
                     Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*")
                         .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/jpeg", "image/png"))

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../widgets/archive_history.dart';
 import '../../../../widgets/entry_form.dart';
 import '../../../../widgets/remote_section.dart';
 import '../../../data/resident_service.dart';
@@ -66,14 +67,15 @@ class _VideoState extends State<_VideoScreen> {
   late Future<RowData> board = load();
   late String source = widget.source;
   final purpose = TextEditingController();
-  final query = TextEditingController();
-  String camera = '', tab = 'Cari rekaman', status = 'Semua';
+
+  String camera = '', tab = 'Cari rekaman';
   bool busy = false;
   int? from;
   int minutes = 10;
   List<RowData>? clips;
   String message = '';
-  Future<RowData> load() => service.client.get(path);
+  Future<RowData> load() => service.client
+      .get('$path?compact=1&source=${Uri.encodeQueryComponent(source)}');
   void reload() {
     if (mounted) {
       setState(() {
@@ -96,7 +98,7 @@ class _VideoState extends State<_VideoScreen> {
   @override
   void dispose() {
     sub.cancel();
-    query.dispose();
+
     purpose.dispose();
     super.dispose();
   }
@@ -109,8 +111,7 @@ class _VideoState extends State<_VideoScreen> {
   void setTab(String v) {
     setState(() {
       tab = v;
-      query.clear();
-      status = 'Semua';
+
       message = '';
     });
   }
@@ -159,6 +160,7 @@ class _VideoState extends State<_VideoScreen> {
   Future<void> updateEvent(
       String action, RowData v, List<RowData> sources, String cameraId) async {
     final archive = action == 'archive';
+    sources = [...sources];
     String target = archive ? source : v['source'];
     final ok = await editEntry(context,
         title: _actions[action]!,
@@ -180,19 +182,45 @@ class _VideoState extends State<_VideoScreen> {
           Text(_range(v)),
           if (action == 'close') const Text('Status laporan asal tetap sama.'),
           if (action == 'link' || archive)
-            DropdownButtonFormField<String>(
-                initialValue: target,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Tautan kejadian'),
-                items: [
-                  const DropdownMenuItem(
-                      value: '', child: Text('Kejadian mandiri')),
-                  for (final s in sources)
-                    DropdownMenuItem(
-                        value: s['id'],
-                        child: Text(_label(s), overflow: TextOverflow.ellipsis))
-                ],
-                onChanged: (v) => target = v ?? '')
+            StatefulBuilder(
+                builder: (ctx, change) => Column(children: [
+                      DropdownButtonFormField<String>(
+                          key: ValueKey(target),
+                          initialValue: target,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                              labelText: 'Tautan kejadian'),
+                          items: [
+                            const DropdownMenuItem(
+                                value: '', child: Text('Kejadian mandiri')),
+                            if (target.isNotEmpty &&
+                                !sources.any((s) => s['id'] == target))
+                              DropdownMenuItem(
+                                  value: target,
+                                  child: Text(
+                                      v['source_label'] ?? 'Rujukan lama',
+                                      overflow: TextOverflow.ellipsis)),
+                            for (final s in sources)
+                              DropdownMenuItem(
+                                  value: s['id'],
+                                  child: Text(_label(s),
+                                      overflow: TextOverflow.ellipsis))
+                          ],
+                          onChanged: (v) => change(() => target = v ?? '')),
+                      TextButton(
+                          onPressed: () async {
+                            final s = await findSource();
+                            if (ctx.mounted && s != null) {
+                              change(() {
+                                target = s['id'];
+                                if (!sources.any((r) => r['id'] == target)) {
+                                  sources.add(s);
+                                }
+                              });
+                            }
+                          },
+                          child: const Text('Telusuri semua rujukan'))
+                    ]))
         ]), save: (values) async {
       await service.client.post(path, {
         'action': action,
@@ -217,6 +245,20 @@ class _VideoState extends State<_VideoScreen> {
     }
   }
 
+  Future<RowData?> findSource() =>
+      Navigator.of(context).push<RowData>(MaterialPageRoute(
+          builder: (ctx) => Scaffold(
+              appBar: AppBar(title: const Text('Rujukan keamanan')),
+              body: SafeArea(
+                  child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(16),
+                      child: ArchiveHistory(
+                          api: service.client,
+                          estate: widget.estate.id,
+                          kind: 'sources',
+                          render: (s) => ListTile(
+                              title: Text(_label(s)),
+                              onTap: () => Navigator.pop(ctx, s))))))));
   Future<void> chooseStart(int start, int now) async {
     final initial = _wib(start);
     final day = await showDatePicker(
@@ -306,27 +348,7 @@ class _VideoState extends State<_VideoScreen> {
             ? ''
             : "Pemeriksaan ${contextSource['label']}";
     final search = {'source': source, 'camera': cameraId, 'note': notes};
-    final related = _rows(data['incidents'])
-        .where((r) => source == '' || source == r['source']);
-    final rows = (tab == 'Arsip kejadian'
-            ? related
-            : _rows(data['audit'])
-                .where((r) => source == '' || source == r['source']))
-        .where((r) {
-      final text = [
-        r['actor'],
-        r['author'],
-        r['note'],
-        r['result'],
-        r['name'],
-        r['title'],
-        lookup[r['source']],
-        _actions[r['action']],
-        _time(r['start'])
-      ].join(' ').toLowerCase();
-      return text.contains(query.text.trim().toLowerCase()) &&
-          (tab != 'Arsip kejadian' || status == 'Semua' || status == _state(r));
-    }).toList();
+    final incident = tab == 'Arsip kejadian';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(widget.estate.name, style: Theme.of(context).textTheme.titleMedium),
       const Text('Waktu Indonesia Barat · Akses dicatat'),
@@ -338,6 +360,17 @@ class _VideoState extends State<_VideoScreen> {
         purpose.clear();
         minutes = 10;
         reset();
+      }),
+      button('Telusuri semua rujukan', () async {
+        final s = await findSource();
+        if (s != null && mounted) {
+          source = s['id'];
+          from = null;
+          minutes = 10;
+          purpose.clear();
+          reset();
+          reload();
+        }
       }),
       if (contextSource != null) Text(_label(contextSource)),
       if (!lookup.containsKey(source))
@@ -428,70 +461,63 @@ class _VideoState extends State<_VideoScreen> {
             ])
         ]
       ] else ...[
-        TextField(
-            controller: query,
-            onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-                labelText: 'Cari kamera, tanggal atau catatan')),
-        if (tab == 'Arsip kejadian')
-          select(
-              'Status kejadian',
-              status,
-              {
-                for (final state in [
-                  'Semua',
-                  'Perlu tindak lanjut',
-                  'Selesai',
-                  'Klip dihapus'
-                ])
-                  state: state
+        if (incident || owner)
+          ArchiveHistory(
+              key: ValueKey('$tab-$source'),
+              api: service.client,
+              estate: widget.estate.id,
+              kind: incident ? 'incidents' : 'audit',
+              source: source,
+              cameras: {
+                for (final c in _rows(data['cameras'])) c['id']: c['name']
               },
-              (s) => status = s)
-        else
-          const Text('200 tindakan terakhir · Khusus pengelola'),
-        if (rows.isEmpty) const Text('Belum ada catatan yang sesuai.'),
-        for (final r in rows)
-          if (tab == 'Arsip kejadian')
-            card([
-              Text(r['title'], style: Theme.of(context).textTheme.titleMedium),
-              Text(_state(r)),
-              Text(r['name']),
-              Text(_range(r)),
-              Text(r['source'] == ''
-                  ? 'Kejadian mandiri'
-                  : lookup[r['source']] ?? 'Rujukan lama'),
-              Text(
-                  "${r['author']} · ${r['origin'] == 'import' ? 'Impor MP4' : 'Frigate'}"),
-              Text(r['note']),
-              if (r['result'] != '') Text("Hasil · ${r['result']}"),
-              if (r['removed'] == 0)
-                Wrap(spacing: 6, children: [
-                  button(
-                      'Putar arsip',
-                      () => run({
-                            'action': 'open',
-                            'id': r['id'],
-                            'version': r['version']
-                          })),
-                  for (final action in [
-                    if (r['closed'] == 0) ...[
-                      if (owner || r['source'] == '') 'link',
-                      'close'
-                    ] else if (owner)
-                      'reopen'
-                  ])
-                    button(_actions[action]!,
-                        () => updateEvent(action, r, sources, cameraId))
-                ])
-            ])
-          else
-            card([
-              Text("${_actions[r['action']]} · ${r['actor']}"),
-              Text("${_time(r['at'])} WIB · ${r['name']}"),
-              Text(_range(r)),
-              Text(r['note']),
-              if (r['source'] != '') Text(lookup[r['source']] ?? 'Rujukan lama')
-            ])
+              actions: _actions,
+              render: (r) => incident
+                  ? card([
+                      Text(r['title'],
+                          style: Theme.of(context).textTheme.titleMedium),
+                      Text(_state(r)),
+                      Text(r['name']),
+                      Text(_range(r)),
+                      Text(r['source'] == ''
+                          ? 'Kejadian mandiri'
+                          : r['source_label'] ??
+                              lookup[r['source']] ??
+                              'Rujukan lama'),
+                      Text(
+                          "${r['author']} · ${r['origin'] == 'import' ? 'Impor MP4' : 'Frigate'}"),
+                      Text(r['note']),
+                      if (r['result'] != '') Text("Hasil · ${r['result']}"),
+                      if (r['removed'] == 0)
+                        Wrap(spacing: 6, children: [
+                          button(
+                              'Putar arsip',
+                              () => run({
+                                    'action': 'open',
+                                    'id': r['id'],
+                                    'version': r['version']
+                                  })),
+                          for (final action in [
+                            if (r['closed'] == 0) ...[
+                              if (owner || r['source'] == '') 'link',
+                              'close'
+                            ] else if (owner)
+                              'reopen'
+                          ])
+                            button(_actions[action]!,
+                                () => updateEvent(action, r, sources, cameraId))
+                        ])
+                    ])
+                  : card([
+                      Text("${_actions[r['action']]} · ${r['actor']}"),
+                      Text("${_time(r['at'])} WIB · ${r['name']}"),
+                      Text(_range(r)),
+                      Text(r['note']),
+                      if (r['source'] != '')
+                        Text(r['source_label'] ??
+                            lookup[r['source']] ??
+                            'Rujukan lama')
+                    ]))
       ]
     ]);
   }

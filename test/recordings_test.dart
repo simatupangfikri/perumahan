@@ -37,6 +37,34 @@ void main() {
     final api =
         GoClient(Uri.parse('http://localhost:8080/api/v1'), MemoryVault(),
             httpClient: MockClient((r) async {
+      if (r.url.path.endsWith('/history')) {
+        expect(r.url.queryParameters['source'], 'sos:s');
+        expect(r.url.queryParameters['kind'], 'incidents');
+        return http.Response(
+            jsonEncode({
+              'total': 1,
+              'pending': 1,
+              'next': '',
+              'items': [
+                {
+                  'id': 'ev',
+                  'name': 'Kamera utama',
+                  'author': 'Pengelola',
+                  'title': 'Lampu gerbang',
+                  'version': 2,
+                  'start': 1700000011,
+                  'end': 1700000061,
+                  'source': 'sos:s',
+                  'origin': 'frigate',
+                  'note': 'Pemeriksaan',
+                  'removed': 0,
+                  'closed': 0,
+                  'result': ''
+                }
+              ],
+            }),
+            200);
+      }
       expect(r.url.path, endsWith('/residentials/e/recordings'));
       if (r.method == 'POST') {
         final content = jsonDecode(r.body) as RowData;
@@ -65,23 +93,6 @@ void main() {
                 'label': 'SOS',
                 'location': 'Pos Barat',
                 'at': 1700000100
-              }
-            ],
-            'incidents': [
-              {
-                'id': 'ev',
-                'name': 'Kamera utama',
-                'author': 'Pengelola',
-                'title': 'Lampu gerbang',
-                'version': 2,
-                'start': 1700000011,
-                'end': 1700000061,
-                'source': 'sos:s',
-                'origin': 'frigate',
-                'note': 'Pemeriksaan',
-                'removed': 0,
-                'closed': 0,
-                'result': ''
               }
             ],
             'audit': []

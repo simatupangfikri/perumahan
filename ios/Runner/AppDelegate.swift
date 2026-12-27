@@ -150,18 +150,19 @@ class LinkSceneDelegate: FlutterSceneDelegate {
         return
       }
       let picker: UIDocumentPickerViewController
-      if call.method == "saveReceipt", let args = call.arguments as? [String:Any],
+      let history = call.method == "saveHistory"
+      if history || call.method == "saveReceipt", let args = call.arguments as? [String:Any],
         let bytes = args["bytes"] as? FlutterStandardTypedData, let number = args["number"] as? Int {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let prefix = (args["letter"] as? Bool) == true ? "surat" : ((args["part"] as? Bool) == true ? "kuitansi-BAG" : "kuitansi")
-        let url = folder.appendingPathComponent("\(prefix)-\(number).pdf")
+        let url = folder.appendingPathComponent(history ? "riwayat-\(number).xlsx" : "\(prefix)-\(number).pdf")
         do {
           try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
           try bytes.data.write(to: url, options: [.atomic,.completeFileProtection])
           self.exportDir = folder
         } catch {
           try? FileManager.default.removeItem(at: folder)
-          reply(FlutterError(code: "document", message: "Gagal menyimpan PDF.", details: nil))
+          reply(FlutterError(code: "document", message: "Gagal menyimpan dokumen.", details: nil))
           return
         }
         picker = UIDocumentPickerViewController(forExporting: [url], asCopy: true)

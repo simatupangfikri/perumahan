@@ -210,7 +210,8 @@ class GoClient {
       final result = await _http
           .send(req)
           .then(http.Response.fromStream)
-          .timeout(const Duration(seconds: 15));
+          .timeout(
+              Duration(seconds: path.contains('/history.xlsx?') ? 90 : 15));
       if (gen != generation) throw const ApiError('Sesi sudah berubah.', 401);
       if (result.statusCode == 401 && signedIn && path != '/auth/login') {
         await clear();
@@ -221,6 +222,12 @@ class GoClient {
           msg = jsonDecode(utf8.decode(result.bodyBytes))['error'] as String?;
         } catch (_) {}
         throw ApiError(msg ?? 'Permintaan gagal.', result.statusCode);
+      }
+      if (Uri.parse(path).path.endsWith('/history.xlsx') &&
+          result.headers['content-type']?.split(';').first ==
+              'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' &&
+          result.bodyBytes.length <= 32 * 1024 * 1024) {
+        return result.bodyBytes;
       }
       if (result.headers['content-type'] == 'video/mp4' &&
           path.endsWith('/recordings') &&

@@ -29,7 +29,7 @@ class _DeskState extends State<_Desk> {
   late final stock = _SupplyFilter(widget.section);
   late final tasks = _DecisionFilter(widget.section);
   Future<RowData> load() async {
-    final query = api.get('$path?section=${segment(section)}');
+    final query = api.get('$path?section=${segment(section)}&compact=1');
     if (section != 'utility') return query;
     final parts = await Future.wait([
       query,
@@ -210,7 +210,7 @@ class _DeskState extends State<_Desk> {
                     : (data['items'] as List).cast<RowData>();
                 return ListView.builder(
                     padding: const EdgeInsets.all(16),
-                    itemCount: items.length + 1,
+                    itemCount: items.length + (data['paged'] == true ? 2 : 1),
                     itemBuilder: (ctx, i) {
                       if (i == 0) {
                         return Column(
@@ -273,7 +273,8 @@ class _DeskState extends State<_Desk> {
                               if (section == 'meeting')
                                 _Decisions(
                                     data, tasks, '$path/decisions', reload),
-                              if (items.isEmpty &&
+                              if (data['paged'] != true &&
+                                  items.isEmpty &&
                                   data['supply'] == null &&
                                   data['water'] == null)
                                 const Padding(
@@ -281,33 +282,47 @@ class _DeskState extends State<_Desk> {
                                     child: Text('Belum ada catatan.'))
                             ]);
                       }
-                      final v = items[i - 1];
-                      final time = DateTime.fromMillisecondsSinceEpoch(
-                              (v['at'] as int) * 1000)
-                          .toLocal();
-                      return Card(
-                          child: Padding(
-                              padding: const EdgeInsets.all(14),
-                              child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(v['title'],
-                                        style: Theme.of(ctx)
-                                            .textTheme
-                                            .titleMedium),
-                                    if (v['state'] != '')
-                                      Text(v['state'] == 'cancelled'
-                                          ? 'Dibatalkan'
-                                          : v['state']),
-                                    SelectableText(v['summary']),
-                                    if (v['at'] > 0)
-                                      Text(
-                                          '${v["actor"]} · ${DateFormat("dd/MM/yyyy HH:mm").format(time)}'),
-                                    if (v['image'] == true)
-                                      TextButton(
-                                          onPressed: () => image(v['id']),
-                                          child: const Text('Lihat lampiran'))
-                                  ])));
+                      if (i > items.length) {
+                        final sections = <String, String>{
+                          for (final opt in data['sections'])
+                            opt['key']: opt['label']
+                        };
+                        return ArchiveHistory(
+                            key: ValueKey(section),
+                            api: api,
+                            estate: widget.estate.id,
+                            kind: 'desk',
+                            section: section,
+                            sections: sections,
+                            render: (v) => record(ctx, v, sections));
+                      }
+                      return record(ctx, items[i - 1], {});
                     });
               })));
+  Widget record(BuildContext ctx, RowData v, Map<String, String> sections) {
+    final time = DateTime.fromMillisecondsSinceEpoch((v['at'] as int) * 1000,
+            isUtc: true)
+        .add(const Duration(hours: 7));
+    return Card(
+        child: Padding(
+            padding: const EdgeInsets.all(14),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(v['title'], style: Theme.of(ctx).textTheme.titleMedium),
+              if (v['state'] != '')
+                Text(v['state'] == 'cancelled' ? 'Dibatalkan' : v['state']),
+              if (sections.containsKey(v['section']))
+                Text([sections[v['section']], v['house']]
+                    .whereType<String>()
+                    .join(' · ')),
+              SelectableText(v['summary']),
+              if (v['at'] > 0)
+                Text(
+                    '${v["actor"]} · ${DateFormat("dd/MM/yyyy HH:mm").format(time)} WIB'),
+              if (v['image'] == true)
+                TextButton(
+                    onPressed: () => image(v['id']),
+                    child: const Text('Lihat lampiran'))
+            ])));
+  }
 }
