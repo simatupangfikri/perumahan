@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'storage.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -351,6 +352,11 @@ class _VideoState extends State<_VideoScreen> {
     final search = {'source': source, 'camera': cameraId, 'note': notes};
     final incident = tab == 'Arsip kejadian';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (owner)
+        OutlinedButton.icon(
+            onPressed: () => openStorage(context, widget.estate),
+            icon: const Icon(Icons.storage_outlined),
+            label: const Text('Penyimpanan dan retensi')),
       Text(widget.estate.name, style: Theme.of(context).textTheme.titleMedium),
       const Text('Waktu Indonesia Barat · Akses dicatat'),
       select(

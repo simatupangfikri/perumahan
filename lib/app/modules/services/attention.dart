@@ -57,6 +57,10 @@ void openAttention(BuildContext context, Estate estate, RowData row) {
   }
   if (_topics[topic] == 'Keamanan') {
     final route = (row['section'] ?? '').toString();
+    if (route == 'storage') {
+      openStorage(context, estate);
+      return;
+    }
     final kind = (row['kind'] ?? '').toString();
     if (route.startsWith('case:') || kind.startsWith('case_')) {
       openCases(context, estate,

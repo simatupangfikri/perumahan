@@ -2,6 +2,10 @@
 
 Aplikasi Flutter untuk Android dan iOS. Warga dan pengelola memakai [server Go](../perumahan_backend/README.md) dan SQLite yang sama dengan [web Next.js](../perumahan_web/README.md). Flutter mengakses [API v1](../perumahan_backend/API.md), tanpa mengakses berkas database atau menyertakan kunci server dalam aplikasi. Cuaca tetap berasal dari BMKG dan pemutaran kamera memakai alamat yang diatur pengelola.
 
+## Phase 32
+
+Pengelola membuka **CCTV → Rekaman & arsip → Penyimpanan dan retensi**. Tinjau ukuran klip, status perlindungan, tenggat, riwayat dan dampak pengaturan sebelum menyetujui jadwal. Penghapusan selalu memerlukan koneksi ke API. Baca [panduan Phase 32](../perumahan_web/PHASE-32.md).
+
 ## Phase 31
 
 Buka **Pos keamanan → Kasus keamanan**, atau ikuti notifikasi keamanan. Petugas melihat penugasan dan mengirim hasil. Pengelola dan koordinator dapat mengatur kasus dari sumber yang dapat mereka akses. Warga hanya menerima pembaruan yang dibagikan. Baca [panduan kasus](../perumahan_web/PHASE-31.md).
