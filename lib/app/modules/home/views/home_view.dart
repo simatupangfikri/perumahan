@@ -303,7 +303,9 @@ class _DashboardState extends State<_Dashboard> {
                 if (widget.estate.role == 'owner')
                   ListTile(
                       leading: const Icon(Icons.calendar_month_outlined),
-                      title: const Text('Jadwal iuran kelompok'),
+                      title: const Text('Jadwal iuran bulanan'),
+                      subtitle:
+                          const Text('Periode terlewat, tagihan dan riwayat'),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => openTariffSchedules(context, widget.estate)),
                 if (widget.estate.canSeeDues)

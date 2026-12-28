@@ -29,6 +29,12 @@ final _rupiah = NumberFormat.currency(
 
 void openAttention(BuildContext context, Estate estate, RowData row) {
   final topic = row['topic'];
+  if (estate.role == 'owner' &&
+      topic == 'dues' &&
+      (row['kind'] == 'missed_dues' || row['section'] == 'missed_dues')) {
+    openTariffSchedules(context, estate, pendingOnly: true);
+    return;
+  }
   final record = (topic == 'dues' || topic == 'maintenance') &&
           row['section'] is String &&
           (row['section'] as String).isNotEmpty
@@ -295,6 +301,11 @@ class _ManagementState extends State<_ManagementList> {
         appBar: AppBar(
           title: Text(dues ? 'Iuran warga' : 'Laporan warga'),
           actions: [
+            if (dues && widget.estate.role == 'owner')
+              IconButton(
+                  onPressed: () => openTariffSchedules(context, widget.estate),
+                  tooltip: 'Jadwal iuran bulanan',
+                  icon: const Icon(Icons.calendar_month_outlined)),
             IconButton(
               onPressed: reload,
               tooltip: 'Muat ulang',

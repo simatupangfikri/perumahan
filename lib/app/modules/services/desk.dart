@@ -242,7 +242,7 @@ class _DeskState extends State<_Desk> {
                                         context, widget.estate),
                                     icon: const Icon(
                                         Icons.calendar_month_outlined),
-                                    label: const Text('Jadwal iuran kelompok')),
+                                    label: const Text('Jadwal iuran bulanan')),
                               if (section == 'balance')
                                 const Text(
                                     'Catat hanya selisih lebih yang sudah diverifikasi. Pelunasan dari saldo tidak menambah kas.'),

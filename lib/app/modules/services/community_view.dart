@@ -43,6 +43,7 @@ part 'clearing.dart';
 part 'reconciliation.dart';
 part 'handover.dart';
 part 'tariff_schedules.dart';
+part 'missed_dues.dart';
 
 enum CommunityMenu {
   guests('Pos keamanan', Icons.shield_outlined),

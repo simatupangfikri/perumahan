@@ -2,6 +2,10 @@
 
 Aplikasi Flutter untuk Android dan iOS. Warga dan pengelola memakai [server Go](../perumahan_backend/README.md) dan SQLite yang sama dengan [web Next.js](../perumahan_web/README.md). Flutter mengakses [API v1](../perumahan_backend/API.md), tanpa mengakses berkas database atau menyertakan kunci server dalam aplikasi. Cuaca tetap berasal dari BMKG dan pemutaran kamera memakai alamat yang diatur pengelola.
 
+## Phase 33
+
+Sebagai pemilik, buka **Jadwal iuran bulanan → Terlewat**. Periksa pembayar, nominal asli dan jatuh tempo. Tinjau pilihan sebelum menagih atau tutup tanpa menerbitkan. Setiap keputusan menutup seluruh bulan untuk jadwal itu. Lihat [panduan dan riwayat keputusan](../perumahan_web/PHASE-33.md). Gunakan server Go Phase 33. Konfirmasi memerlukan koneksi.
+
 ## Phase 32
 
 Pengelola membuka **CCTV → Rekaman & arsip → Penyimpanan dan retensi**. Tinjau ukuran klip, status perlindungan, tenggat, riwayat dan dampak pengaturan sebelum menyetujui jadwal. Penghapusan selalu memerlukan koneksi ke API. Baca [panduan Phase 32](../perumahan_web/PHASE-32.md).
@@ -58,7 +62,7 @@ Buka **Rekonsiliasi dan tutup buku** dengan backend skema 22. Pemilik dan bendah
 
 ## Phase 18
 
-Untuk pemilik, buka **Jadwal iuran kelompok** dari beranda atau melalui **Layanan perumahan → Tarif, cicilan dan saldo**. Gunakan [panduan pratinjau](../perumahan_web/PHASE-18.md) dan API Go skema 21. Periksa total serta daftar rumah sebelum menyimpan. Bila tagihan dijadwalkan terbit hari ini, konfirmasi akan langsung menerbitkannya. Pengaturan ini memerlukan koneksi. Keputusan untuk periode terlewat dilayani melalui portal web.
+Untuk pemilik, buka **Jadwal iuran bulanan** dari beranda atau melalui **Layanan perumahan → Tarif, cicilan dan saldo**. Gunakan [panduan pratinjau](../perumahan_web/PHASE-18.md) dan API Go terbaru. Periksa total serta daftar rumah sebelum menyimpan. Bila tagihan dijadwalkan terbit hari ini, konfirmasi akan langsung menerbitkannya. Pengaturan ini memerlukan koneksi. Keputusan untuk periode terlewat tersedia di Flutter dan web.
 
 ## Phase 17
 

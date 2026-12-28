@@ -112,6 +112,30 @@ void main() {
       final service = ResidentService(app, first);
       expect((await service.account()).estates.single.id, estate);
       final path = estatePath(estate);
+      // Use both owner sessions against the temporary API before starting SSE.
+      final schedulePath = '$path/management/dues/schedules';
+      final future = DateTime.now().toUtc().add(const Duration(days: 62));
+      final draft = <String, dynamic>{
+        'title': 'Iuran lingkungan',
+        'amount': 20000,
+        'per_house': true,
+        'issue_day': 2,
+        'due_day': 28,
+        'start_month': future.toIso8601String().substring(0, 7),
+        'active': true,
+        'remind': true,
+      };
+      final planned = await app.post('$schedulePath/preview', draft);
+      expect(planned['immediate'], isFalse);
+      expect(planned['total'], 0);
+      final commit = {...draft, 'version': planned['version']};
+      final newSchedule = await app.post(schedulePath, commit);
+      expect((await web.rows(schedulePath)).single['id'], newSchedule['id']);
+      await expectLater(web.post(schedulePath, commit),
+          throwsA(isA<ApiError>().having((e) => e.status, 'status', 409)));
+      final scheduleHistory =
+          await app.get('$schedulePath/${newSchedule["id"]}/history?page=1');
+      expect(scheduleHistory['items'], isEmpty);
       Future<Changes> waitFor(LiveSync sync, String topic) => sync.updates
           .firstWhere(
             (update) => update.events.any((event) => event['topic'] == topic),
