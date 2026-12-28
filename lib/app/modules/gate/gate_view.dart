@@ -19,6 +19,7 @@ import '../../data/resident_service.dart';
 import '../../services/auth_service.dart';
 import 'emergency.dart';
 import 'pass.dart';
+import 'cases.dart';
 
 part 'patrol.dart';
 part 'patrol_forms.dart';
@@ -430,6 +431,8 @@ class _GateViewState extends State<GateView> {
           ],
           [
             if (canReviewVideo(estate))
+              CaseButton(estate: estate, source: "sos:${v['id']}"),
+            if (canReviewVideo(estate))
               VideoButton(estate: estate, source: "sos:${v['id']}"),
             if (!closed) ...[
               if (staff && !own && RegExp(r'^\+?[\d -]+$').hasMatch(phone))
@@ -481,6 +484,7 @@ class _GateViewState extends State<GateView> {
                 Wrap(
                   spacing: 6,
                   children: [
+                    CaseButton(estate: estate),
                     if (staff)
                       ActionChip(
                           label: const Text('Patroli'),

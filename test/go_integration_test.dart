@@ -167,6 +167,41 @@ void main() {
       );
       expect(await gate.rows('emergencies?active=1'), isEmpty);
       expect(await service.priorities(estate), isEmpty);
+      final casePath = '$path/cases';
+      final crew = (await app.get(casePath))['crew'] as List;
+      final caseSync = waitFor(first, 'shifts');
+      final created = await web.post(casePath, {
+        'action': 'create',
+        'title': 'Simulasi bantuan',
+        'ref': "sos:${alert['id']}",
+        'assignee': crew.single['key'],
+        'priority': 'high',
+        'due': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
+      });
+      final caseID = created['id'];
+      expect(
+          (await caseSync)
+              .events
+              .any((event) => event['section'] == 'case:$caseID'),
+          isTrue);
+      expect((await service.priorities(estate)).single['kind'], 'case_open');
+      final opened = await app.get('$casePath/$caseID');
+      expect(opened['mine'], isTrue);
+      expect((opened['sources'] as List).single['location'], 'Taman selatan');
+      var current = opened;
+      for (final action in ['start', 'submit', 'close']) {
+        current = await (action == 'close' ? web : app).post(casePath, {
+          'id': caseID,
+          'version': current['version'],
+          'action': action,
+          'note': 'Simulasi $action',
+        });
+      }
+      final done = await app.get('$casePath/$caseID');
+      expect(done['state'], 'closed');
+      expect((done['events'] as List).map((item) => item['action']),
+          ['create', 'start', 'submit', 'close']);
+      expect(await service.priorities(estate), isEmpty);
       final vehicle = await gate.create('vehicles', {
         'plate': 'B 123 XX',
         'vehicle_type': 'Motor',
@@ -457,12 +492,10 @@ void main() {
       await web.changePassword(password, 'pass-test-456');
       await expectLater(restored.get('/me/access'), throwsA(isA<ApiError>()));
       expect(restored.signedIn, isFalse);
-      final revoked = await client
-          .get(
-            app.url('/push/events'),
-            headers: {'Authorization': 'Bearer ${receiver['secret']}'},
-          )
-          .timeout(const Duration(seconds: 8));
+      final revoked = await client.get(
+        app.url('/push/events'),
+        headers: {'Authorization': 'Bearer ${receiver['secret']}'},
+      ).timeout(const Duration(seconds: 8));
       expect(revoked.statusCode, 401);
     },
     skip: exe == null

@@ -56,6 +56,18 @@ void openAttention(BuildContext context, Estate estate, RowData row) {
     return;
   }
   if (_topics[topic] == 'Keamanan') {
+    final route = (row['section'] ?? '').toString();
+    final kind = (row['kind'] ?? '').toString();
+    if (route.startsWith('case:') || kind.startsWith('case_')) {
+      openCases(context, estate,
+          id: route.startsWith('case:') ? route.substring(5) : '',
+          filter: kind == 'case_late'
+              ? 'late'
+              : kind == 'case_open'
+                  ? 'active'
+                  : '');
+      return;
+    }
     final patrol = topic == 'shifts' &&
         (row['section'] == 'patrol' ||
             (row['kind'] ?? '').toString().startsWith('patrol_'));
@@ -362,6 +374,11 @@ class _ManagementState extends State<_ManagementList> {
                                 if (row['category'] == 'Keamanan' &&
                                     widget.estate.role == 'owner')
                                   VideoButton(
+                                      estate: widget.estate,
+                                      source: "report:${row['id']}"),
+                                if (row['category'] == 'Keamanan' &&
+                                    widget.estate.role == 'owner')
+                                  CaseButton(
                                       estate: widget.estate,
                                       source: "report:${row['id']}"),
                               ],

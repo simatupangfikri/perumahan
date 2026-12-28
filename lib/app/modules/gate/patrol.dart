@@ -153,6 +153,8 @@ class _PatrolPageState extends State<_PatrolPage> {
           if (at > 0) button('Lihat bukti', () => evidence(c)),
           if (c['condition'] == 'incident' && canReviewVideo(widget.estate))
             VideoButton(estate: widget.estate, source: "patrol:${c['id']}"),
+          if (c['condition'] == 'incident' && canReviewVideo(widget.estate))
+            CaseButton(estate: widget.estate, source: "patrol:${c['id']}"),
           if (c['can_review']) action('Tindak lanjuti', 'review', c)
         ]));
   }

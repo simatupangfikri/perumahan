@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../cctv/views/recordings.dart';
+import '../gate/cases.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';

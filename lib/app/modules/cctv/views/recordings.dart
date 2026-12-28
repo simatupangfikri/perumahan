@@ -9,6 +9,7 @@ import '../../../../widgets/archive_history.dart';
 import '../../../../widgets/entry_form.dart';
 import '../../../../widgets/remote_section.dart';
 import '../../../data/resident_service.dart';
+import '../../gate/cases.dart';
 
 bool canReviewVideo(Estate estate) =>
     estate.role == 'owner' ||
@@ -488,6 +489,9 @@ class _VideoState extends State<_VideoScreen> {
                           "${r['author']} · ${r['origin'] == 'import' ? 'Impor MP4' : 'Frigate'}"),
                       Text(r['note']),
                       if (r['result'] != '') Text("Hasil · ${r['result']}"),
+                      if (r['removed'] == 0)
+                        CaseButton(
+                            estate: widget.estate, source: "clip:${r['id']}"),
                       if (r['removed'] == 0)
                         Wrap(spacing: 6, children: [
                           button(

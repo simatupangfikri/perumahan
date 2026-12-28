@@ -2,6 +2,10 @@
 
 Aplikasi Flutter untuk Android dan iOS. Warga dan pengelola memakai [server Go](../perumahan_backend/README.md) dan SQLite yang sama dengan [web Next.js](../perumahan_web/README.md). Flutter mengakses [API v1](../perumahan_backend/API.md), tanpa mengakses berkas database atau menyertakan kunci server dalam aplikasi. Cuaca tetap berasal dari BMKG dan pemutaran kamera memakai alamat yang diatur pengelola.
 
+## Phase 31
+
+Buka **Pos keamanan → Kasus keamanan**, atau ikuti notifikasi keamanan. Petugas melihat penugasan dan mengirim hasil. Pengelola dan koordinator dapat mengatur kasus dari sumber yang dapat mereka akses. Warga hanya menerima pembaruan yang dibagikan. Baca [panduan kasus](../perumahan_web/PHASE-31.md).
+
 ## Phase 29
 
 Buka **Layanan perumahan → Riwayat layanan** atau **CCTV → Rekaman & arsip**. Ketuk **Filter pencarian** untuk memilih tanggal WIB, bagian, status, pelaku dan kamera sesuai jenis riwayat. **Ekspor Excel** membuka pemilih lokasi simpan bawaan Android atau iOS untuk seluruh hasil yang diizinkan. Lihat [panduan riwayat](../perumahan_web/PHASE-29.md) dan gunakan [server skema 32](../perumahan_backend/OPERATIONS.md#peningkatan-ke-skema-32).
