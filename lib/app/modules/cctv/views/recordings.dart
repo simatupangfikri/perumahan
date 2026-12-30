@@ -17,6 +17,12 @@ bool canReviewVideo(Estate estate) =>
     estate.role == 'owner' ||
     (estate.role == 'security' && estate.duty == 'coordinator');
 
+void openRecordings(BuildContext context, Estate estate, [String source = '']) {
+  if (!canReviewVideo(estate)) return;
+  Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => _VideoScreen(estate, source)));
+}
+
 class VideoButton extends StatelessWidget {
   const VideoButton({super.key, required this.estate, this.source = ''});
   final Estate estate;
@@ -27,8 +33,7 @@ class VideoButton extends StatelessWidget {
       return const SizedBox.shrink();
     }
     return OutlinedButton.icon(
-        onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => _VideoScreen(estate, source))),
+        onPressed: () => openRecordings(context, estate, source),
         icon: const Icon(Icons.video_library_outlined),
         label: Text(source == '' ? 'Rekaman & arsip' : 'Rekaman CCTV'));
   }

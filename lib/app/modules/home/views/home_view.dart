@@ -11,6 +11,9 @@ import '../../../data/community_service.dart';
 import '../../../data/resident_service.dart';
 import '../../cctv/controllers/cctv_controller.dart';
 import '../../cctv/views/cctv_view.dart';
+import '../../cctv/views/recordings.dart';
+import '../../cctv/views/storage.dart';
+import '../../gate/cases.dart';
 import '../../laporan/controllers/laporan_controller.dart';
 import '../../laporan/views/laporan_view.dart';
 import '../../../services/auth_service.dart';
@@ -21,6 +24,9 @@ import '../../services/community_view.dart';
 import '../../gate/gate_view.dart';
 import '../../gate/emergency.dart';
 import '../controllers/home_controller.dart';
+
+part 'service_directory.dart';
+part 'dashboard_widgets.dart';
 
 class HomeView extends GetView<HomeController> {
   const HomeView({super.key});
@@ -58,6 +64,11 @@ class HomeView extends GetView<HomeController> {
               final Widget state;
               if (snapshot.connectionState != ConnectionState.done) {
                 state = const CircularProgressIndicator();
+              } else if (account?.admin == true) {
+                return Scaffold(
+                    appBar: _appBar(context),
+                    body: SafeArea(
+                        child: _AdminOverview(key: ObjectKey(account))));
               } else if (snapshot.hasError) {
                 state = Column(mainAxisSize: MainAxisSize.min, children: [
                   Text(appError(snapshot.error!)),
@@ -95,7 +106,23 @@ class HomeView extends GetView<HomeController> {
                     onRefresh: _refresh,
                     child: SafeArea(
                         child: Column(children: [
-                      SyncStatus(c.service.sync),
+                      Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Row(children: [
+                            Expanded(
+                                child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: SyncStatus(c.service.sync))),
+                            const SizedBox(width: 6),
+                            TextButton.icon(
+                                style: TextButton.styleFrom(
+                                    foregroundColor: const Color(0xff176b55)),
+                                onPressed: () => _showDirectory(
+                                    context, estate, account.admin),
+                                icon: const Icon(Icons.grid_view_rounded,
+                                    size: 19),
+                                label: const Text('Menu')),
+                          ])),
                       if (account.estates.length > 1)
                         Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -106,8 +133,9 @@ class HomeView extends GetView<HomeController> {
                                   for (final e in account.estates)
                                     DropdownMenuItem(
                                         value: e.id,
-                                        child:
-                                            Text('${e.name} · ${e.roleLabel}')),
+                                        child: Text('${e.name} · ${_role(e)}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis)),
                                 ],
                                 onChanged: (id) {
                                   Get.find<CctvController>().query.value = '';
@@ -123,7 +151,8 @@ class HomeView extends GetView<HomeController> {
                           open: () => openGate(context, estate, 'emergencies')),
                       Expanded(
                           child: IndexedStack(
-                              key: ValueKey(estate.id),
+                              key: ValueKey(
+                                  (estate.id, estate.role, estate.duty)),
                               index: index,
                               children: [
                             _Dashboard(account: account, estate: estate),
@@ -136,12 +165,14 @@ class HomeView extends GetView<HomeController> {
                   selectedIndex: index,
                   onDestinationSelected: (i) => c.selectedIndex.value = i,
                   backgroundColor: Colors.white,
+                  height: 70,
+                  elevation: 0,
                   indicatorColor: const Color(0x1F176B55),
                   destinations: const [
                     NavigationDestination(
                       icon: Icon(Icons.home_outlined),
                       selectedIcon: Icon(Icons.home),
-                      label: 'Home',
+                      label: 'Beranda',
                     ),
                     NavigationDestination(
                       icon: Icon(Icons.assignment_outlined),
@@ -245,135 +276,109 @@ class _DashboardState extends State<_Dashboard> {
   late Future<List<RowData>> environment = load('lingkungan');
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 25.h),
-            sliver: SliverList(
-              delegate: SliverChildListDelegate([
-                _header(),
-                SizedBox(height: 24.h),
-
-                // Emergency
-                _emergencyCard(),
-                SizedBox(height: 12.h),
-                PriorityPanel(
-                    estate: widget.estate,
-                    future: priorities,
-                    retry: reloadPriorities),
-                SizedBox(height: 25.h),
-
-                // Layanan utama
-                _sectionTitle(
-                  'Layanan Utama',
-                  'Akses cepat layanan lingkungan',
-                ),
-                SizedBox(height: 15.h),
-                _featureGrid(),
-                SizedBox(height: 25.h),
-
-                // Layanan warga
-                _sectionTitle(
-                  'Layanan Warga',
-                  'Berbagai kemudahan untuk penghuni',
-                ),
-                SizedBox(height: 15.h),
-                ListTile(
-                    leading: const Icon(Icons.room_service_outlined),
-                    title: const Text('Layanan perumahan'),
-                    subtitle: const Text(
-                        'Paket, agenda, lingkungan dan layanan lain'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => openDesk(context, widget.estate)),
-                if (widget.estate.role != 'security')
-                  ListTile(
-                      leading: const Icon(Icons.description_outlined),
-                      title: const Text('Surat warga'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => openLetters(context, widget.estate)),
-                if (widget.estate.role == 'owner')
-                  ListTile(
-                      leading: const Icon(Icons.swap_horiz),
-                      title: const Text('Serah terima penghuni'),
-                      subtitle:
-                          const Text('Pindah rumah, kewajiban dan riwayat'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => openHandovers(context, widget.estate)),
-                if (widget.estate.role == 'owner')
-                  ListTile(
-                      leading: const Icon(Icons.calendar_month_outlined),
-                      title: const Text('Jadwal iuran bulanan'),
-                      subtitle:
-                          const Text('Periode terlewat, tagihan dan riwayat'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => openTariffSchedules(context, widget.estate)),
-                if (widget.estate.canSeeDues)
-                  ListTile(
-                      leading: const Icon(Icons.assignment_outlined),
-                      title: const Text('Pusat tindak lanjut'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => openFollow(context, widget.estate)),
-                if (widget.estate.canSeeDues)
-                  ListTile(
-                      leading: const Icon(Icons.account_balance_outlined),
-                      title: const Text('Rekonsiliasi dan tutup buku'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => openBook(context, widget.estate)),
-                if (widget.estate.canSeeDues)
-                  ListTile(
-                      leading: const Icon(Icons.fact_check_outlined),
-                      title: Text(widget.estate.duty == 'auditor'
-                          ? 'Periksa iuran warga'
-                          : 'Verifikasi iuran warga'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => openPaymentList(context, widget.estate)),
-                _residentServices(),
-                SizedBox(height: 25.h),
-
-                // Informasi terbaru
-                _sectionTitle(
-                  'Informasi Terbaru',
-                  'Informasi dari pengelola perumahan',
-                ),
-                SizedBox(height: 15.h),
-                RemoteSection(
-                    future: news,
-                    retry: () => setState(() {
-                          news = load('pengumuman');
-                        }),
-                    builder: (items) => _announcementCard(items.firstOrNull)),
-                SizedBox(height: 12.h),
-                RemoteSection(
-                    future: pickups,
-                    retry: () => setState(() {
-                          pickups = loadPickups();
-                        }),
-                    builder: _wasteScheduleCard),
-                SizedBox(height: 25.h),
-
-                // Kondisi lingkungan
-                _sectionTitle(
-                  'Kondisi Lingkungan',
-                  'Informasi penting di sekitar perumahan',
-                ),
-                SizedBox(height: 15.h),
-                RemoteSection(
-                    future: environment,
-                    retry: () => setState(() {
-                          environment = load('lingkungan');
-                        }),
-                    builder: _environmentCard),
-                SizedBox(height: 25.h),
-
-                // Laporan saya
-                _myReportsSection(),
+    final estate = widget.estate;
+    final items = _shortcuts(estate, _catalog(estate, widget.account.admin));
+    final gutter = ((MediaQuery.sizeOf(context).width - 720) / 2)
+        .clamp(16.0, double.infinity);
+    return CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 24),
+          sliver: SliverList(
+            delegate: SliverChildListDelegate([
+              _Greeting(widget.account.name, estate, unread),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(
+                    child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xffb3362e),
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(0, 48),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 10)),
+                  onPressed: () async {
+                    final ok = await sendEmergency(context, estate);
+                    if (context.mounted && ok && context.isCurrentRoute) {
+                      openGate(context, estate, 'emergencies');
+                    }
+                  },
+                  icon: const Icon(Icons.sos),
+                  label: const Text('Minta bantuan darurat',
+                      textAlign: TextAlign.center),
+                )),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                    tooltip: 'Kontak darurat',
+                    onPressed: () =>
+                        openCommunity(context, estate, CommunityMenu.contacts),
+                    style: IconButton.styleFrom(
+                        minimumSize: const Size.square(48),
+                        backgroundColor: const Color(0xffe2efe7),
+                        foregroundColor: primaryColor),
+                    icon: const Icon(Icons.call_outlined))
               ]),
-            ),
+              const SizedBox(height: 8),
+              Row(children: [
+                Expanded(
+                    child: Semantics(
+                        header: true,
+                        child: const Text('Akses cepat',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w700, fontSize: 17)))),
+                TextButton(
+                    style: TextButton.styleFrom(foregroundColor: primaryColor),
+                    onPressed: () =>
+                        _showDirectory(context, estate, widget.account.admin),
+                    child: const Text('Semua menu')),
+              ]),
+              _QuickGrid(items),
+              const SizedBox(height: 16),
+              PriorityPanel(
+                  estate: estate, future: priorities, retry: reloadPriorities),
+              const SizedBox(height: 20),
+              // Informasi terbaru
+              _sectionTitle(
+                'Informasi Terbaru',
+                'Informasi dari pengelola perumahan',
+              ),
+              SizedBox(height: 15.h),
+              RemoteSection(
+                  future: news,
+                  retry: () => setState(() {
+                        news = load('pengumuman');
+                      }),
+                  builder: (items) => _announcementCard(items.firstOrNull)),
+              SizedBox(height: 12.h),
+              RemoteSection(
+                  future: pickups,
+                  retry: () => setState(() {
+                        pickups = loadPickups();
+                      }),
+                  builder: _wasteScheduleCard),
+              SizedBox(height: 25.h),
+
+              // Kondisi lingkungan
+              _sectionTitle(
+                'Kondisi Lingkungan',
+                'Informasi penting di sekitar perumahan',
+              ),
+              SizedBox(height: 15.h),
+              RemoteSection(
+                  future: environment,
+                  retry: () => setState(() {
+                        environment = load('lingkungan');
+                      }),
+                  builder: _environmentCard),
+              SizedBox(height: 25.h),
+
+              // Laporan saya
+              _myReportsSection(),
+            ]),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -592,342 +597,16 @@ class _DashboardState extends State<_Dashboard> {
     );
   }
 
-  Widget _residentServices() {
-    const services = <(String, IconData, CommunityMenu?)>[
-      ('Tamu', Icons.directions_car_outlined, CommunityMenu.guests),
-      ('Iuran', Icons.account_balance_wallet_outlined, CommunityMenu.dues),
-      ('Booking', Icons.calendar_month_outlined, CommunityMenu.booking),
-      ('Forum', Icons.forum_outlined, CommunityMenu.forum),
-      ('Jadwal', Icons.event_note_outlined, CommunityMenu.schedule),
-      ('Kontak', Icons.support_agent, CommunityMenu.contacts),
-      ('Cuaca', Icons.cloud_outlined, CommunityMenu.weather),
-      ('Lainnya', Icons.grid_view_rounded, null),
-    ];
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: services.length,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 4,
-        crossAxisSpacing: 8.w,
-        mainAxisSpacing: 15.h,
-        childAspectRatio: 0.85,
-      ),
-      itemBuilder: (context, index) {
-        final (label, icon, menu) = services[index];
-        return InkWell(
-          onTap: () async {
-            final selected = menu ??
-                await showModalBottomSheet<CommunityMenu>(
-                    context: context,
-                    builder: (sheet) => SafeArea(
-                            child: ListView(shrinkWrap: true, children: [
-                          for (final item in CommunityMenu.values)
-                            ListTile(
-                                leading: Icon(item.icon),
-                                title: Text(item.title),
-                                onTap: () => sheet.popIfCurrent(item)),
-                        ])));
-            if (context.mounted && selected != null && context.isCurrentRoute) {
-              openCommunity(context, widget.estate, selected);
-            }
-          },
-          borderRadius: BorderRadius.circular(12.r),
-          child: Column(
-            children: [
-              Container(
-                width: 52.w,
-                height: 52.w,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(15.r),
-                  border: Border.all(
-                    color: Colors.grey.shade100,
-                  ),
-                ),
-                child: Icon(
-                  icon,
-                  color: primaryColor,
-                  size: 24.sp,
-                ),
-              ),
-              SizedBox(height: 7.h),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 10.sp,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  // ================= HEADER =================
-
-  Widget _header() {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Selamat Datang,',
-                style: TextStyle(
-                  fontSize: 13.sp,
-                  color: Colors.grey.shade600,
-                ),
-              ),
-              SizedBox(height: 4.h),
-              Text(
-                widget.account.name,
-                style: TextStyle(
-                  fontSize: 19.sp,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF25352F),
-                ),
-              ),
-              SizedBox(height: 5.h),
-              Row(
-                children: [
-                  Icon(
-                    Icons.location_on_outlined,
-                    size: 14.sp,
-                    color: primaryColor,
-                  ),
-                  SizedBox(width: 4.w),
-                  Flexible(
-                      child: Text(
-                    widget.estate.name,
-                    style: TextStyle(
-                      fontSize: 11.sp,
-                      color: Colors.grey.shade600,
-                    ),
-                  )),
-                ],
-              ),
-            ],
-          ),
-        ),
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(15.r),
-          ),
-          child: IconButton(
-            tooltip: 'Notifikasi',
-            onPressed: () => openCommunity(
-                context, widget.estate, CommunityMenu.notifications),
-            icon: FutureBuilder<int>(
-                future: unread,
-                builder: (context, snapshot) => Badge.count(
-                      count: snapshot.data ?? 0,
-                      isLabelVisible: (snapshot.data ?? 0) > 0,
-                      child: const Icon(Icons.notifications_none,
-                          color: primaryColor),
-                    )),
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ================= EMERGENCY =================
-
-  Widget _emergencyCard() => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFB93838),
-              padding: const EdgeInsets.symmetric(vertical: 16),
-            ),
-            onPressed: () async {
-              final ok = await sendEmergency(context, widget.estate);
-              if (mounted && ok && context.isCurrentRoute) {
-                openGate(context, widget.estate, 'emergencies');
-              }
-            },
-            icon: const Icon(Icons.sos),
-            label: const Text('Minta bantuan darurat'),
-          ),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            children: [
-              TextButton.icon(
-                onPressed: () => openGate(
-                  context,
-                  widget.estate,
-                  widget.estate.role == 'security' ? 'shifts' : 'visits',
-                ),
-                icon: const Icon(Icons.shield_outlined),
-                label: const Text('Pos keamanan'),
-              ),
-              TextButton.icon(
-                onPressed: () => openCommunity(
-                    context, widget.estate, CommunityMenu.contacts),
-                icon: const Icon(Icons.call_outlined),
-                label: const Text('Kontak'),
-              ),
-            ],
-          ),
-        ],
-      );
-
-  // ================= SECTION TITLE =================
-
-  Widget _sectionTitle(String title, String subtitle) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: TextStyle(
-            fontSize: 16.sp,
-            fontWeight: FontWeight.bold,
-            color: const Color(0xFF25352F),
-          ),
-        ),
-        SizedBox(height: 4.h),
-        Text(
-          subtitle,
-          style: TextStyle(
-            fontSize: 11.sp,
-            color: Colors.grey.shade600,
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ================= FEATURE GRID =================
-
-  Widget _featureGrid() {
-    final features = [
-      {
-        'title': 'Laporan Keamanan',
-        'subtitle': 'Bahaya & gangguan',
-        'icon': Icons.security,
-        'color': const Color(0xFFEAF0FF),
-        'iconColor': const Color(0xFF4267B2),
-        'type': 'keamanan',
-      },
-      {
-        'title': 'Laporan Sampah',
-        'subtitle': 'Sampah menumpuk',
-        'icon': Icons.delete_outline,
-        'color': const Color(0xFFFFF2E3),
-        'iconColor': const Color(0xFFE69A36),
-        'type': 'sampah',
-      },
-      {
-        'title': 'Infrastruktur',
-        'subtitle': 'Jalan & fasilitas rusak',
-        'icon': Icons.construction,
-        'color': const Color(0xFFFFEDED),
-        'iconColor': const Color(0xFFD85B5B),
-        'type': 'infrastruktur',
-      },
-      {
-        'title': 'CCTV',
-        'subtitle': 'Pantau lingkungan',
-        'icon': Icons.videocam_outlined,
-        'color': const Color(0xFFE8F5EF),
-        'iconColor': primaryColor,
-        'type': 'cctv',
-      },
-    ];
-
-    Widget tile(Map<String, Object> item) {
-      return InkWell(
-        borderRadius: BorderRadius.circular(16.r),
-        onTap: () {
-          final type = item['type'] as String;
-
-          if (type == 'cctv') {
-            Get.find<HomeController>().selectedIndex.value = 2;
-          } else {
-            createReport(context, widget.estate.id, type.capitalizeFirst!);
-          }
-        },
-        child: Container(
-          padding: EdgeInsets.all(14.w),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16.r),
-            border: Border.all(
-              color: Colors.grey.shade100,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                padding: EdgeInsets.all(10.w),
-                decoration: BoxDecoration(
-                  color: item['color'] as Color,
-                  borderRadius: BorderRadius.circular(12.r),
-                ),
-                child: Icon(
-                  item['icon'] as IconData,
-                  color: item['iconColor'] as Color,
-                  size: 23.sp,
-                ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item['title'] as String,
-                    style: TextStyle(
-                      fontSize: 12.sp,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  SizedBox(height: 4.h),
-                  Text(
-                    item['subtitle'] as String,
-                    style: TextStyle(
-                      fontSize: 10.sp,
-                      color: Colors.grey.shade600,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return LayoutBuilder(builder: (context, bounds) {
-      final gap = 12.w;
-      final minHeight = (bounds.maxWidth - gap) / 2 / 1.25;
-      return Column(children: [
-        for (var i = 0; i < features.length; i += 2) ...[
-          if (i > 0) SizedBox(height: 12.h),
-          ConstrainedBox(
-              constraints: BoxConstraints(minHeight: minHeight),
-              child: IntrinsicHeight(
-                  child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                    Expanded(child: tile(features[i])),
-                    SizedBox(width: gap),
-                    Expanded(child: tile(features[i + 1])),
-                  ]))),
-        ],
+  Widget _sectionTitle(String title, String subtitle) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Semantics(
+            header: true,
+            child: Text(title,
+                style: const TextStyle(
+                    fontWeight: FontWeight.w700, fontSize: 17))),
+        Text(subtitle,
+            style: const TextStyle(color: Color(0xff536a61), fontSize: 13)),
       ]);
-    });
-  }
-
-  // ================= ANNOUNCEMENT =================
 
   Widget _announcementCard(RowData? latest) {
     return InkWell(

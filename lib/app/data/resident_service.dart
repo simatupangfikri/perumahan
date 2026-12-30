@@ -34,7 +34,9 @@ class Estate {
 }
 
 class ResidentAccount {
-  ResidentAccount(this.name, this.email, this.phone, this.estates);
+  ResidentAccount(this.name, this.email, this.phone, this.estates,
+      {this.admin = false});
+  final bool admin;
   final String name;
   final String email;
   final String phone;
@@ -53,7 +55,8 @@ class ResidentService {
         me['full_name'] ?? me['email'],
         me['email'],
         me['phone'] ?? '',
-        [for (final row in data['memberships']) Estate(row, occupants)]);
+        [for (final row in data['memberships']) Estate(row, occupants)],
+        admin: data['admin'] == true);
   }
 
   Future<void> updateProfile(String name, String phone) async {

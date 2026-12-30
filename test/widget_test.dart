@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:perumahan/app/data/community_service.dart';
 import 'package:perumahan/main.dart';
+import 'package:perumahan/app/modules/home/controllers/home_controller.dart';
 import 'package:perumahan/app/data/go_client.dart';
 import 'memory_vault.dart';
 
@@ -33,10 +34,15 @@ void main() {
   late List<Map<String, dynamic>> reports;
   late List<http.Request> requests;
   var active = true;
+  var role = 'resident', duty = '';
+  var admin = false, multi = false;
   late StreamController<List<int>> events;
 
   setUp(() {
     active = true;
+    role = 'resident';
+    duty = '';
+    admin = multi = false;
     events = StreamController<List<int>>();
     Get.testMode = true;
     reports = [];
@@ -99,6 +105,8 @@ void main() {
               }
             case 'forgot':
               response = {};
+            case 'overview':
+              response = {'estates': 18, 'sessions': 23};
             case 'access':
               response = {
                 'user': {
@@ -107,16 +115,25 @@ void main() {
                   'full_name': 'Dina Uji',
                   'phone': '08000000'
                 },
+                'admin': admin,
                 'memberships': active
                     ? [
                         {
                           'residential_id': estate,
-                          'role': 'resident',
+                          'role': role,
+                          'duty': duty,
                           'residentials': {
                             'name': 'Perumahan Uji',
                             'phone': '08000001'
                           }
-                        }
+                        },
+                        if (multi)
+                          {
+                            'residential_id': '00000000-0000-4000-8000-000000000003',
+                            'role': 'security',
+                            'duty': 'coordinator',
+                            'residentials': {'name': 'Puri Baru'}
+                          }
                       ]
                     : [],
                 'occupants': [
@@ -250,6 +267,104 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.widgetWithText(ElevatedButton, 'Login'), findsOneWidget);
     expect(fresh.signedIn, isFalse);
+  });
+
+  Future<void> dashboard(WidgetTester tester, {double width = 390}) async {
+    usePhoneSize(tester);
+    tester.view.physicalSize = Size(width, 844);
+    await client.login(email: 'warga@example.test', password: 'test-password');
+    await tester.pumpWidget(MyApp(client: client, realtime: false));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('Menu dari tab lain, pencarian, penghapusan dan pintasan penghuni', (tester) async {
+    await dashboard(tester, width: 320);
+    expect(find.text('Iuran').hitTestable(), findsOneWidget);
+    expect(find.text('Laporan Keamanan').hitTestable(), findsOneWidget);
+    await tester.tap(find.byType(NavigationDestination).at(1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Menu'));
+    await tester.pumpAndSettle();
+    final search = find.descendant(of: find.byType(SearchBar), matching: find.byType(EditableText));
+    for (final denied in ['patroli', 'verifikasi iuran', 'persediaan', 'rekaman', 'jadwal iuran']) {
+      await tester.enterText(search, denied);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Menu tidak ditemukan'), findsOneWidget);
+    }
+    await tester.tap(find.byTooltip('Hapus pencarian'));
+    await tester.pumpAndSettle();
+    expect(find.text('Iuran'), findsOneWidget);
+    await tester.enterText(search, 'qr tamu');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pos keamanan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kendaraan'), findsOneWidget);
+    expect(find.text('Piket'), findsNothing);
+  });
+
+  testWidgets('Perubahan akses saat menu terbuka membatalkan tujuan yang lama', (tester) async {
+    role = 'owner';
+    await dashboard(tester);
+    await tester.tap(find.text('Menu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Jadwal iuran bulanan'), findsOneWidget);
+    role = 'resident';
+    Get.find<HomeController>().refreshAccount();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jadwal iuran bulanan'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Akses berubah'), findsOneWidget);
+    expect(find.text('Iuran'), findsOneWidget);
+    expect(requests.any((r) => r.url.path.contains('/management/')), isFalse);
+  });
+
+  testWidgets('Berganti lokasi memperbarui pintasan dan hak akses menu', (tester) async {
+    multi = true;
+    duty = 'treasurer';
+    await dashboard(tester);
+    expect(find.text('Verifikasi iuran warga'), findsOneWidget);
+    expect(find.text('Persediaan dan pengadaan'), findsOneWidget);
+    await tester.tap(find.byType(DropdownButton<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Puri Baru').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Rekaman & arsip'), findsOneWidget);
+    expect(find.text('Patroli'), findsOneWidget);
+    expect(find.text('Verifikasi iuran warga'), findsNothing);
+    await tester.tap(find.text('Semua menu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tamu & QR'), findsOneWidget);
+    expect(find.text('Keuangan'), findsNothing);
+    await tester.tap(find.text('Tamu & QR'));
+    await tester.pumpAndSettle();
+    expect(requests.any((r) => r.url.path.endsWith('000000000003/visits')), isTrue);
+  });
+
+  for (final (access, task, shortcut) in [
+    ('owner', '', 'Jadwal iuran bulanan'),
+    ('security', '', 'Jadwal piket'),
+    ('resident', 'secretary', 'Surat warga'),
+    ('resident', 'auditor', 'Periksa iuran warga'),
+  ]) {
+    testWidgets('Pintasan $access $task pada layar kecil', (tester) async {
+      role = access;
+      duty = task;
+      await dashboard(tester, width: 320);
+      expect(find.text(shortcut).hitTestable(), findsOneWidget);
+      expect(find.byTooltip('Notifikasi').hitTestable(), findsOneWidget);
+      expect(find.text('Minta bantuan darurat').hitTestable(), findsOneWidget);
+    });
+  }
+
+  testWidgets('Admin dapat membaca ringkasan tanpa keanggotaan', (tester) async {
+    active = false;
+    admin = true;
+    await dashboard(tester);
+    expect(find.text('Dasbor admin platform'), findsOneWidget);
+    expect(find.text('18'), findsOneWidget);
+    expect(find.text('23'), findsOneWidget);
+    expect(find.text('Keamanan akun'), findsOneWidget);
+    expect(requests.any((r) => r.url.path.contains('/residentials/')), isFalse);
   });
 
   testWidgets('Pos keamanan membatasi menu penghuni dan meminta konfirmasi SOS', (tester) async {

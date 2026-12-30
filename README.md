@@ -2,6 +2,10 @@
 
 Aplikasi Flutter untuk Android dan iOS. Warga dan pengelola memakai [server Go](../perumahan_backend/README.md) dan SQLite yang sama dengan [web Next.js](../perumahan_web/README.md). Flutter mengakses [API v1](../perumahan_backend/API.md), tanpa mengakses berkas database atau menyertakan kunci server dalam aplikasi. Cuaca tetap berasal dari BMKG dan pemutaran kamera memakai alamat yang diatur pengelola.
 
+## Phase 34
+
+Buka **Menu** dari Beranda, Laporan, CCTV atau Profil. Cari layanan dengan kata kunci atau pilih dari kelompok layanan. Empat pintasan di beranda mengikuti peran di perumahan aktif. Lihat [panduan navigasi dan dasbor](../perumahan_web/PHASE-34.md).
+
 ## Phase 33
 
 Sebagai pemilik, buka **Jadwal iuran bulanan → Terlewat**. Periksa pembayar, nominal asli dan jatuh tempo. Tinjau pilihan sebelum menagih atau tutup tanpa menerbitkan. Setiap keputusan menutup seluruh bulan untuk jadwal itu. Lihat [panduan dan riwayat keputusan](../perumahan_web/PHASE-33.md). Gunakan server Go Phase 33. Konfirmasi memerlukan koneksi.
