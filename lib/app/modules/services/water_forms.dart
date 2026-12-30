@@ -106,7 +106,6 @@ Future<bool> _setWaterTariff(BuildContext context, String path, RowData data) {
 Future<bool> _readWater(
     BuildContext context, String path, RowData data, RowData h, bool replace) {
   final api = Get.find<ResidentService>().client;
-  final nav = Navigator.of(context);
   final String month = data['month'], today = data['today'];
   final time = DateTime.parse('$month-01');
   final day = today.startsWith(month)
@@ -117,7 +116,7 @@ Future<bool> _readWater(
   final flat = data['tariff']['id'] == '';
   final serial = h['serial'] != '', fixed = h['version'] != '';
   String? proof;
-  return editEntry(context,
+  return editEntryWithContext(context,
       title: replace ? 'Ganti meter' : 'Catat meter air',
       submit: replace ? 'Simpan penggantian' : 'Pratinjau biaya',
       fields: [
@@ -157,7 +156,7 @@ Future<bool> _readWater(
               'Sertakan kedua meter dalam satu foto. Selisih meter lama masuk bacaan berikutnya.'),
         TransferPicker(
             mandatory: true, label: 'foto meter', update: (v) => proof = v)
-      ]), save: (values) async {
+      ]), save: (form, values) async {
     if (proof == null) throw const ApiError('Lampirkan foto meter.');
     var i = 1;
     final number = serial ? h['serial'] : values[i++];
@@ -187,9 +186,11 @@ Future<bool> _readWater(
     if (flat) body['rate'] = int.parse(values.last);
     final result =
         await api.post('$path/water', {...body, 'action': 'preview'});
-    if (!nav.mounted) throw const ApiError('Buka ulang meter air.');
+    if (!form.mounted || !form.isCurrentRoute) {
+      throw const ApiError('Buka ulang pratinjau meter air.');
+    }
     final confirmed = await showDialog<bool>(
-        context: nav.context,
+        context: form,
         builder: (ctx) => AlertDialog(
                 title: const Text('Pratinjau biaya'),
                 content: SingleChildScrollView(
@@ -203,13 +204,13 @@ Future<bool> _readWater(
                     ])),
                 actions: [
                   TextButton(
-                      onPressed: () => Navigator.pop(ctx, false),
+                      onPressed: () => ctx.popIfCurrent(false),
                       child: const Text('Periksa lagi')),
                   FilledButton(
-                      onPressed: () => Navigator.pop(ctx, true),
+                      onPressed: () => ctx.popIfCurrent(true),
                       child: const Text('Simpan bacaan'))
                 ]));
-    if (confirmed != true) {
+    if (confirmed != true || !form.mounted || !form.isCurrentRoute) {
       throw const ApiError('Pratinjau belum disetujui. Periksa angka meter.');
     }
     await api.post('$path/water', {

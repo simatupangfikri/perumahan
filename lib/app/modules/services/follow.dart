@@ -264,7 +264,7 @@ class _FollowState extends State<_Follow> {
     try {
       final bytes = await service.client
           .request('GET', '$path/proof/$seq/image') as Uint8List;
-      if (mounted) {
+      if (mounted && context.isCurrentRoute) {
         await showDialog<void>(
             context: context,
             builder: (_) =>

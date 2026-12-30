@@ -29,12 +29,20 @@ class Outbox {
     if (api.signedIn && key == _key) pending.value = rows.length;
   }
 
-  Future<List<RowData>> list() => _locked(() async {
-        final key = _key;
-        final rows = await _read(key);
-        if (api.signedIn && key == _key) pending.value = rows.length;
-        return rows;
-      });
+  Future<List<RowData>> list() async {
+    if (!api.signedIn) return [];
+    // Capture the session before waiting for the storage lock.
+    final gen = api.generation;
+    final key = _key;
+    return _locked(() async {
+      if (gen != api.generation) return <RowData>[];
+      final rows = await _read(key);
+      if (gen != api.generation) return <RowData>[];
+      pending.value = rows.length;
+      return rows;
+    });
+  }
+
   void reset() {
     pending.value = 0;
     problem.value = null;

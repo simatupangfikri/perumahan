@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:perumahan/widgets/route_guard.dart';
 
 import '../../../../widgets/entry_form.dart';
 import '../../../data/resident_service.dart';
@@ -22,23 +25,30 @@ class ProfilController extends GetxController {
   }
 
   Future<void> password(BuildContext context) async {
-    final saved = await editEntry(context, title: 'Ubah kata sandi', fields: [
+    // The session listener replaces the profile and form after a successful change.
+    final messenger = ScaffoldMessenger.of(context);
+    await editEntry(context, title: 'Ubah kata sandi', fields: [
       const EntryField('Kata sandi saat ini', password: true),
-      EntryField('Kata sandi baru',
-          password: true,
-          validate: (value) =>
-              value.length < 8 ? 'Gunakan minimal 8 karakter.' : null),
+      EntryField('Kata sandi baru', password: true, validate: (value) {
+        if (value.runes.length < 8) return 'Gunakan minimal 8 karakter.';
+        if (utf8.encode(value).length > 72) {
+          return 'Kata sandi baru melebihi batas 72 byte. Gunakan sandi yang lebih pendek.';
+        }
+        return null;
+      }),
       const EntryField('Ulangi kata sandi baru', password: true),
     ], save: (fields) async {
       if (fields[1] != fields[2]) {
         throw const ApiError('Kedua kata sandi harus sama.');
       }
       await service.client.changePassword(fields[0], fields[1]);
+      if (messenger.mounted && !service.client.signedIn) {
+        messenger.showSnackBar(const SnackBar(
+          content: Text(
+              'Kata sandi diperbarui. Silakan masuk dengan kata sandi baru.'),
+        ));
+      }
     });
-    if (saved && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Kata sandi diperbarui.')));
-    }
   }
 
   Future<void> logout(BuildContext context) async {
@@ -51,17 +61,22 @@ class ProfilController extends GetxController {
                     const Text('Apakah kamu yakin ingin keluar dari akun?'),
                 actions: [
                   TextButton(
-                      onPressed: () => Navigator.pop(context, false),
+                      onPressed: () => context.popIfCurrent(false),
                       child: const Text('Batal')),
                   ElevatedButton(
-                      onPressed: () => Navigator.pop(context, true),
+                      onPressed: () => context.popIfCurrent(true),
                       style: ElevatedButton.styleFrom(
                           minimumSize: const Size(64, 40),
                           backgroundColor: const Color(0xFF176B55),
                           foregroundColor: Colors.white),
                       child: const Text('Keluar')),
                 ]));
-    if (confirmed != true || !context.mounted) return;
+    if (confirmed != true ||
+        !context.mounted ||
+        !context.isCurrentRoute ||
+        signingOut.value) {
+      return;
+    }
     signingOut.value = true;
     try {
       await service.client.logout();

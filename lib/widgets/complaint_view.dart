@@ -9,6 +9,7 @@ import '../app/data/resident_service.dart';
 import 'entry_form.dart';
 import 'finance_view.dart';
 import 'remote_section.dart';
+import 'route_guard.dart';
 
 String _time(int seconds) =>
     DateFormat("dd/MM/yyyy HH.mm 'WIB'").format(
@@ -180,7 +181,7 @@ class _PhotoState extends State<_Photo> {
                   child: Scaffold(
                     appBar: AppBar(
                       title: Text(caption),
-                      leading: CloseButton(onPressed: () => Navigator.pop(ctx)),
+                      leading: CloseButton(onPressed: () => ctx.popIfCurrent()),
                     ),
                     body: Center(
                       child: InteractiveViewer(

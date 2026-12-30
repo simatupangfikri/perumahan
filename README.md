@@ -102,7 +102,11 @@ Pengelola dapat membuka **Laporan warga** untuk menangani langsung, atau **Evalu
 
 ## Menjalankan pengembangan lokal
 
-Gunakan Flutter 3.47.6 sesuai `.fvmrc`, SDK Android dengan JDK 17, atau Xcode untuk simulator iOS. Bila memakai FVM, ganti `flutter` dengan `fvm flutter`.
+Gunakan Flutter 3.47.6 sesuai `.fvmrc`, SDK Android 36 dengan JDK 17, atau Xcode untuk simulator iOS. Bila memakai FVM, ganti `flutter` dengan `fvm flutter`.
+
+Aplikasi utama dan Kabar memakai Gradle Wrapper 9.4.1, Android Gradle Plugin 9.2.1 dan Kotlin 2.4.20 melalui dukungan bawaan AGP. Setelah `flutter pub get`, jalankan `flutter analyze --suggestions` untuk memeriksa kompatibilitas. Uji kedua modul dengan `./gradlew --warning-mode=all :app:assembleDevDebug :push:assembleDevDebug` dari folder `android`. Di Windows gunakan `gradlew.bat`.
+
+Flutter 3.47.6 masih memakai `applicationVariants` dan mengharuskan `android.newDsl=false`. Saat meningkatkan Flutter, uji DSL baru sebelum beralih ke AGP 10. Konfigurasi lokal di `android/flutter_pdfview` hanya berlaku untuk paket PDF 1.4.4. Versi lain memakai skrip bawaan paket dan perlu diuji ulang dengan perintah Gradle di atas.
 
 1. Di direktori `perumahan_web` jalankan `make build` setelah dependensi web tersedia, lalu `make demo`. Server di `127.0.0.1:8080` melayani API dan web. Demo memakai `perumahan_backend/data/demo.db`. Pertahankan satu proses server per database.
 2. Buka [portal lokal](http://localhost:8080) untuk membuat akun pengelola dan perumahan. Ikuti tautan verifikasi lokal di `perumahan_backend/data/outbox` pada komputer server. Undang akun penghuni atau petugas dan selesaikan pendaftaran lewat tautannya. Untuk akun dari impor lama, gunakan **Lupa kata sandi?**. Akun yang sudah terdaftar dapat menempel tautan atau kode di **Terima undangan**.

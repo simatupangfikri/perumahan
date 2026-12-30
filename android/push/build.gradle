@@ -1,25 +1,24 @@
 plugins {
     id "com.android.application"
-    id "kotlin-android"
 }
 
 android {
-    namespace "com.app.kabar"
-    compileSdk 36
+    namespace = "com.app.kabar"
+    compileSdk = 36
 
     defaultConfig {
-        applicationId "com.app.perumahan.push"
-        minSdk 26
-        targetSdk 36
-        versionCode 1
-        versionName "1.0"
+        applicationId = "com.app.perumahan.push"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = "1.0"
     }
 
-    flavorDimensions "app"
+    flavorDimensions += "app"
     productFlavors {
-        dev { dimension "app"; applicationId "com.app.perumahan.dev.push" }
-        qa { dimension "app"; applicationId "com.app.perumahan.qa.push" }
-        prod { dimension "app" }
+        dev { dimension = "app"; applicationId = "com.app.perumahan.dev.push" }
+        qa { dimension = "app"; applicationId = "com.app.perumahan.qa.push" }
+        prod { dimension = "app" }
     }
     signingConfigs {
         release {
@@ -27,19 +26,24 @@ android {
             if (file.exists()) {
                 def keys = new Properties()
                 file.withInputStream { keys.load(it) }
-                keyAlias keys["keyAlias"]
-                keyPassword keys["keyPassword"]
-                storeFile project(":app").file(keys["storeFile"])
-                storePassword keys["storePassword"]
+                keyAlias = keys["keyAlias"]
+                keyPassword = keys["keyPassword"]
+                storeFile = project(":app").file(keys["storeFile"])
+                storePassword = keys["storePassword"]
             }
         }
     }
     buildTypes {
-        release { signingConfig signingConfigs.release }
+        release { signingConfig = signingConfigs.release }
     }
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
 }

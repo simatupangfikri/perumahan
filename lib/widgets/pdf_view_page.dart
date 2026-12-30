@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_pdfview/flutter_pdfview.dart';
 
-import 'package:get/get.dart';
+import 'route_guard.dart';
 
 class PDFViewPage extends StatelessWidget {
   final String path;
@@ -15,7 +15,7 @@ class PDFViewPage extends StatelessWidget {
         title: const Text('Pratinjau PDF'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios, size: 16),
-          onPressed: () => Get.back(),
+          onPressed: () => context.popIfCurrent(),
         ),
         // actions: [
         //   IconButton(

@@ -90,6 +90,13 @@ void main() {
               if (body['through'] != null) read = body['through'];
               if (body['id'] != null) readItems.add(body['id']);
               response = {};
+            case 'change-password':
+              if (body['current_password'] != 'test-password') {
+                status = 400;
+                response = {'error': 'Kata sandi saat ini salah.'};
+              } else {
+                response = {};
+              }
             case 'forgot':
               response = {};
             case 'access':
@@ -367,6 +374,83 @@ void main() {
     expect(enter, findsOneWidget);
     expect(find.text('Dina Uji'), findsNothing);
     expect(client.signedIn, isFalse);
+  });
+
+  Future<void> openPasswordForm(WidgetTester tester) async {
+    usePhoneSize(tester);
+    await client.login(email: 'warga@example.test', password: 'test-password');
+    await tester.pumpWidget(MyApp(client: client, realtime: false));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(NavigationDestination).at(3));
+    await tester.pumpAndSettle();
+    final menu = find.text('Ubah kata sandi');
+    await tester.ensureVisible(menu);
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    final inputs = find.byType(TextFormField);
+    expect(inputs, findsNWidgets(3));
+  }
+
+  testWidgets('Ganti kata sandi di Profil mengakhiri sesi dan kembali ke Login',
+      (tester) async {
+    await openPasswordForm(tester);
+    final inputs = find.byType(TextFormField);
+    await tester.enterText(inputs.at(0), 'test-password');
+    await tester.enterText(inputs.at(1), 'pass-baru-2026');
+    await tester.enterText(inputs.at(2), 'pass-baru-2026');
+    await tester.tap(find.text('Simpan'));
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final sent = requests.where((r) => r.url.path.endsWith('/change-password'));
+    expect(jsonDecode(sent.single.body), {
+      'current_password': 'test-password',
+      'password': 'pass-baru-2026',
+    });
+    expect(client.signedIn, isFalse);
+    final enter = find.widgetWithText(ElevatedButton, 'Login');
+    expect(enter, findsOneWidget);
+    expect(Navigator.canPop(tester.element(enter)), isFalse);
+    expect(find.text('Ubah kata sandi'), findsNothing);
+    expect(find.textContaining('Kata sandi diperbarui'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.enterText(inputs.first, 'warga@example.test');
+    await tester.enterText(inputs.last, 'pass-baru-2026');
+    await tester.tap(enter);
+    await tester.pumpAndSettle();
+    expect(client.signedIn, isTrue);
+    expect(find.byType(NavigationDestination), findsNWidgets(4));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Ganti kata sandi yang ditolak tetap di formulir dengan sesi aktif',
+      (tester) async {
+    await openPasswordForm(tester);
+    final inputs = find.byType(TextFormField);
+    Future<void> submit(String next, String repeat) async {
+      await tester.enterText(inputs.at(1), next);
+      await tester.enterText(inputs.at(2), repeat);
+      await tester.tap(find.text('Simpan'));
+      await tester.pumpAndSettle();
+      expect(client.signedIn, isTrue);
+      expect(find.text('Ubah kata sandi'), findsOneWidget);
+      expect(find.textContaining('Kata sandi diperbarui'), findsNothing);
+    }
+
+    await tester.enterText(inputs.first, 'wrong');
+    await submit('123456😀', '123456😀');
+    expect(find.text('Gunakan minimal 8 karakter.'), findsOneWidget);
+    await submit('é' * 37, 'é' * 37);
+    expect(find.textContaining('72 byte'), findsOneWidget);
+    await submit('pass-baru-2026', 'berbeda');
+    expect(find.text('Kedua kata sandi harus sama.'), findsOneWidget);
+    final sent = requests.where((r) => r.url.path.endsWith('/change-password'));
+    expect(sent, isEmpty);
+    await submit('pass-baru-2026', 'pass-baru-2026');
+    expect(sent, hasLength(1));
+    expect(find.text('Kata sandi saat ini salah.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Prioritas, pencarian dan status baca satu pesan', (tester) async {

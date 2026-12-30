@@ -106,15 +106,17 @@ class GoClient {
   }
 
   Future<void> restore() async {
+    final gen = generation;
     if (kDebugMode) {
       final saved =
           await vault.read(_serverKey).timeout(const Duration(seconds: 8));
+      if (gen != generation) return;
       _override = parseDebugServer(saved ?? '');
     }
     // Time out the read itself so a slow response cannot change a later session.
     final raw =
         await vault.read(_sessionKey).timeout(const Duration(seconds: 8));
-    if (raw == null) return;
+    if (gen != generation || raw == null) return;
     dynamic data;
     try {
       data = jsonDecode(raw);
@@ -135,11 +137,11 @@ class GoClient {
     _uid = data['uid'];
     try {
       final me = await get('/auth/session');
-      if (me['user']?['id'] != _uid) await clear();
+      if (gen == generation && me['user']?['id'] != _uid) await clear();
     } on Offline {
       // Keep the stored session until Go can verify it again. No cached personal data is shown.
     } on ApiError catch (e) {
-      if (e.status == 401 && signedIn) await clear();
+      if (e.status == 401 && gen == generation && signedIn) await clear();
     }
   }
 
@@ -178,17 +180,20 @@ class GoClient {
   }
 
   Future<void> logout() async {
+    final gen = generation;
     try {
       await post('/auth/logout', {});
     } finally {
-      if (signedIn) await clear();
+      // The original session may already have expired and been replaced.
+      if (signedIn && generation == gen) await clear();
     }
   }
 
   Future<void> changePassword(String current, String password) async {
+    final gen = generation;
     await post('/auth/change-password',
         {'current_password': current, 'password': password});
-    await clear();
+    if (signedIn && generation == gen) await clear();
   }
 
   Future<RowData> get(String path) async =>

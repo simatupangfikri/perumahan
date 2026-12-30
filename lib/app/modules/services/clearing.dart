@@ -173,7 +173,7 @@ class _ClearingState extends State<_ClearingScreen> {
         }
       });
     });
-    if (done && mounted) Navigator.pop(context, true);
+    if (done && mounted) context.popIfCurrent(true);
   }
 
   Widget content(RowData pool) {

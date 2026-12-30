@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:perumahan/widgets/route_guard.dart';
 
 import '../../../../core/config/api_config.dart';
 import '../../../../widgets/qr_reader.dart';
@@ -57,6 +58,7 @@ class _ServerConnectionState extends State<ServerConnection> {
   }
 
   Future<void> connect() async {
+    if (busy) return;
     final value = address.text.trim();
     final client = widget.client;
     final target = value == client.defaultBase.toString()
@@ -82,16 +84,16 @@ class _ServerConnectionState extends State<ServerConnection> {
                         'Tujuan $target\n\nKiriman tertunda tetap di alamat lama. Selesaikan sinkronisasi sebelum berpindah atau kembali ke alamat lama untuk melanjutkan.'),
                     actions: [
                       TextButton(
-                          onPressed: () => Navigator.pop(ctx, false),
+                          onPressed: () => ctx.popIfCurrent(false),
                           child: const Text('Batal')),
                       FilledButton(
-                          onPressed: () => Navigator.pop(ctx, true),
+                          onPressed: () => ctx.popIfCurrent(true),
                           child: const Text('Ganti server'))
                     ]));
-        if (ok != true || !mounted) return;
+        if (ok != true || !mounted || !context.isCurrentRoute) return;
       }
       await client.selectDebugServer(target);
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) context.popIfCurrent(true);
     } on ApiError catch (e) {
       error = e.message;
     } catch (_) {

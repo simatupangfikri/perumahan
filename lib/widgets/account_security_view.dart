@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'route_guard.dart';
 import 'package:intl/intl.dart';
 import '../app/data/account_security.dart';
 import 'factor_view.dart';
@@ -86,14 +87,14 @@ class _AccountSecurityState extends State<AccountSecurityView> {
                       helperText: 'Kosongkan untuk menghapus nama.')),
               actions: [
                 TextButton(
-                    onPressed: () => Navigator.pop(ctx),
+                    onPressed: () => ctx.popIfCurrent(),
                     child: const Text('Batal')),
                 FilledButton(
-                    onPressed: () => Navigator.pop(ctx, name.trim()),
+                    onPressed: () => ctx.popIfCurrent(name.trim()),
                     child: const Text('Simpan'))
               ],
             ));
-    if (updated != null && mounted) {
+    if (updated != null && mounted && context.isCurrentRoute) {
       await save(
           () => api.rename(device['id'], updated), 'Nama perangkat disimpan.');
     }
@@ -111,14 +112,14 @@ class _AccountSecurityState extends State<AccountSecurityView> {
                   "${all ? '' : 'Masuk ${date(device['created'])}. '}Perangkat yang dipilih harus masuk dan mengaktifkan push lagi. Anda tetap masuk di sini."),
               actions: [
                 TextButton(
-                    onPressed: () => Navigator.pop(ctx, false),
+                    onPressed: () => ctx.popIfCurrent(false),
                     child: const Text('Batal')),
                 FilledButton(
-                    onPressed: () => Navigator.pop(ctx, true),
+                    onPressed: () => ctx.popIfCurrent(true),
                     child: const Text('Akhiri sesi')),
               ],
             ));
-    if (answer == true && mounted) {
+    if (answer == true && mounted && context.isCurrentRoute) {
       await save(() => api.revoke(all ? 'others' : device['id']),
           'Akses perangkat lain dihentikan.');
     }

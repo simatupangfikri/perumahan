@@ -316,13 +316,11 @@ class _EditTariffState extends State<_EditTariff> {
                 : '${widget.path}/${segment(original!["id"])}',
             {...body, 'version': preview!['version']});
         if (mounted) {
-          Navigator.pop(
-              context,
-              preview!['immediate'] == true
-                  ? 'Jadwal tersimpan. ${saved["issued"]} terbit · ${saved["skipped"]} dilewati.'
-                  : active
-                      ? 'Jadwal tersimpan.'
-                      : 'Jadwal dijeda.');
+          context.popIfCurrent(preview!['immediate'] == true
+              ? 'Jadwal tersimpan. ${saved["issued"]} terbit · ${saved["skipped"]} dilewati.'
+              : active
+                  ? 'Jadwal tersimpan.'
+                  : 'Jadwal dijeda.');
         }
       }
     } catch (e) {

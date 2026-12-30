@@ -18,10 +18,19 @@ pluginManagement {
 
 plugins {
     id "dev.flutter.flutter-plugin-loader" version "1.0.0"
-    id "com.android.application" version "8.11.1" apply false
-    id "org.jetbrains.kotlin.android" version "2.2.20" apply false
+    id "com.android.application" version "9.2.1" apply false
+    // Select the Kotlin compiler for AGP without applying the legacy Android plugin.
+    id "org.jetbrains.kotlin.android" version "2.4.20" apply false
 }
 
 include ":app"
 
 include ":push"
+
+// 1.4.4 uses Groovy property setters removed in Gradle 10. Keep the published
+// Java sources untouched and use the package's own build again on upgrades.
+def pdfView = findProject(":flutter_pdfview")
+if (pdfView?.projectDir?.parentFile?.name == "flutter_pdfview-1.4.4") {
+    gradle.ext.pdfViewAndroidDir = pdfView.projectDir
+    pdfView.projectDir = file("flutter_pdfview")
+}

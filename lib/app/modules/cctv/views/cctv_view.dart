@@ -3,6 +3,7 @@ import 'recordings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
+import 'package:perumahan/widgets/route_guard.dart';
 
 import '../../../../widgets/open_link.dart';
 import '../../../../widgets/remote_section.dart';
@@ -352,7 +353,7 @@ class CctvView extends GetView<CctvController> {
                     }),
                 actions: [
                   TextButton(
-                      onPressed: () => Navigator.pop(dialog),
+                      onPressed: () => dialog.popIfCurrent(),
                       child: const Text('Tutup'))
                 ]));
   }

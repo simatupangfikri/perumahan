@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:qr/qr.dart';
+import 'package:perumahan/widgets/route_guard.dart';
 
 import '../../../widgets/qr_reader.dart';
 
@@ -82,7 +83,7 @@ Future<void> showPass(BuildContext context, RowData row) => showDialog<void>(
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx),
+            onPressed: () => ctx.popIfCurrent(),
             child: const Text('Tutup'),
           ),
         ],
@@ -140,7 +141,7 @@ class _CheckPassState extends State<CheckPass> {
           'arrival',
           code: code.text.trim(),
         );
-        if (mounted) Navigator.pop(context, true);
+        if (mounted) context.popIfCurrent(true);
       }
     } catch (e) {
       error = e is ApiError || e is Offline

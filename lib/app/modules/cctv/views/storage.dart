@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:perumahan/widgets/route_guard.dart';
 
 import '../../../../widgets/entry_form.dart';
 import '../../../../widgets/remote_section.dart';
@@ -138,7 +139,7 @@ class _StorageState extends State<StorageView> {
     final bytes =
         picks.fold<int>(0, (sum, item) => sum + (item['bytes'] as int));
     final title = _actions[action]!;
-    final ok = await editEntry(context,
+    final ok = await editEntryWithContext(context,
         title: title,
         submit: policy
             ? 'Tinjau kebijakan'
@@ -177,7 +178,7 @@ class _StorageState extends State<StorageView> {
           for (final item in picks)
             Text(
                 "${item['title']} · ${item['name']} · ${_time(item['start'])}"),
-        ]), save: (values) async {
+        ]), save: (form, values) async {
       final cmd = <String, dynamic>{
         'action': action,
         'revision': b['revision'],
@@ -186,11 +187,11 @@ class _StorageState extends State<StorageView> {
       if (policy) {
         final days = int.parse(values.first);
         final preview = await service.client.get('$path?days=$days');
-        if (!mounted) {
-          throw Exception('Layar ditutup');
+        if (!form.mounted || !form.isCurrentRoute) {
+          throw const ApiError('Buka ulang pratinjau retensi.');
         }
         final approved = await showDialog<bool>(
-            context: context,
+            context: form,
             builder: (ctx) => AlertDialog(
                     title: const Text('Pratinjau retensi'),
                     content: SingleChildScrollView(
@@ -198,13 +199,13 @@ class _StorageState extends State<StorageView> {
                             "Masa simpan $days hari. Saat ini ${preview['projected']} klip mencapai batas, sebanyak ${_size(preview['projectedBytes'])}.\n\n${auto ? 'Video yang memenuhi syarat akan dihapus permanen setiap hari mulai 24 jam lagi.' : 'Pembersihan otomatis nonaktif.'} Bukti terlindungi dilewati.")),
                     actions: [
                       TextButton(
-                          onPressed: () => Navigator.pop(ctx, false),
+                          onPressed: () => ctx.popIfCurrent(false),
                           child: const Text('Kembali')),
                       FilledButton(
-                          onPressed: () => Navigator.pop(ctx, true),
+                          onPressed: () => ctx.popIfCurrent(true),
                           child: Text(auto ? 'Aktifkan otomatis' : 'Terapkan'))
                     ]));
-        if (approved != true) {
+        if (approved != true || !form.mounted || !form.isCurrentRoute) {
           throw const ApiError(
               'Kebijakan belum diubah. Periksa kembali pilihan Anda.');
         }

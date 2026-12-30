@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:perumahan/widgets/route_guard.dart';
 
 import '../../../../widgets/archive_history.dart';
 import '../../../../widgets/entry_form.dart';
@@ -260,7 +261,7 @@ class _VideoState extends State<_VideoScreen> {
                           kind: 'sources',
                           render: (s) => ListTile(
                               title: Text(_label(s)),
-                              onTap: () => Navigator.pop(ctx, s))))))));
+                              onTap: () => ctx.popIfCurrent(s))))))));
   Future<void> chooseStart(int start, int now) async {
     final initial = _wib(start);
     final day = await showDatePicker(
@@ -268,7 +269,7 @@ class _VideoState extends State<_VideoScreen> {
         firstDate: DateTime(1970),
         lastDate: _wib(now),
         initialDate: initial);
-    if (day == null || !mounted) {
+    if (day == null || !mounted || !context.isCurrentRoute) {
       return;
     }
     final time = await showTimePicker(

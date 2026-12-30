@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import '../app/data/resident_service.dart';
+import 'route_guard.dart';
 
 class SyncStatus extends StatelessWidget {
   const SyncStatus(this.sync, {super.key});
   final LiveSync sync;
   Future<void> openQueue(BuildContext context) async {
     final queue = sync.outbox;
+    final generation = sync.api.generation;
+    bool active() => sync.api.signedIn && generation == sync.api.generation;
     final items = await queue.list();
-    if (!context.mounted) return;
+    if (!context.mounted || !context.isCurrentRoute || !active()) return;
     await showModalBottomSheet<void>(
         context: context,
         useSafeArea: true,
@@ -46,24 +49,27 @@ class SyncStatus extends StatelessWidget {
                                               actions: [
                                                 TextButton(
                                                     onPressed: () =>
-                                                        Navigator.pop(c),
+                                                        c.popIfCurrent(),
                                                     child: const Text('Batal')),
                                                 TextButton(
                                                     onPressed: () =>
-                                                        Navigator.pop(c, true),
+                                                        c.popIfCurrent(true),
                                                     child: const Text('Hapus')),
                                               ]));
-                                  if (confirmed != true || !context.mounted) {
+                                  if (confirmed != true ||
+                                      !context.mounted ||
+                                      !context.isCurrentRoute ||
+                                      !active()) {
                                     return;
                                   }
                                   await queue.remove(item['body']['id']);
-                                  if (context.mounted) {
+                                  if (context.mounted && active()) {
                                     refresh(() => items.remove(item));
                                   }
                                 })),
                       FilledButton(
                           onPressed: () {
-                            Navigator.pop(context);
+                            if (!active() || !context.popIfCurrent()) return;
                             sync.retryPending();
                             if (!sync.connected.value) sync.start();
                           },

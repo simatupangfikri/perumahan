@@ -96,7 +96,7 @@ class _BooksState extends State<_Books> {
       result = await service.client.post(
           '$path/preview', {'day': values.first, 'version': b['version']});
     });
-    if (!ready || result == null || !mounted) return;
+    if (!ready || result == null || !mounted || !context.isCurrentRoute) return;
     final data = result!;
     final rows = (data['rows'] as List).cast<RowData>();
     final live = data['mode'] == 'production' &&
@@ -124,14 +124,14 @@ class _BooksState extends State<_Books> {
                     ]),
                 actions: [
                   TextButton(
-                      onPressed: () => Navigator.pop(dialog, false),
+                      onPressed: () => dialog.popIfCurrent(false),
                       child: const Text('Tutup')),
                   if (live)
                     FilledButton(
-                        onPressed: () => Navigator.pop(dialog, true),
+                        onPressed: () => dialog.popIfCurrent(true),
                         child: const Text('Impor mutasi'))
                 ]));
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true || !mounted || !context.isCurrentRoute) return;
     try {
       await service.client.post(path, {
         'action': 'pull',

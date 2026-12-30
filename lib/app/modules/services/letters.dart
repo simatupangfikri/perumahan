@@ -160,6 +160,7 @@ class _LetterState extends State<_Letters> {
         FutureBuilder<List<RowData>>(
             future: data,
             builder: (context, s) {
+              if (!api.signedIn) return const SizedBox.shrink();
               if (s.hasError) return Text(appError(s.error!));
               if (!s.hasData) return const LinearProgressIndicator();
               return s.data!.isEmpty

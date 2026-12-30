@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
+import 'package:perumahan/widgets/route_guard.dart';
 
 import '../../../widgets/entry_form.dart';
 import '../../../widgets/remote_section.dart';
@@ -142,17 +143,17 @@ class _GateViewState extends State<GateView> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
+            onPressed: () => ctx.popIfCurrent(false),
             child: const Text('Kembali'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
+            onPressed: () => ctx.popIfCurrent(true),
             child: const Text('Konfirmasi'),
           ),
         ],
       ),
     );
-    if (!mounted || yes != true || busy) return;
+    if (!mounted || yes != true || busy || !context.isCurrentRoute) return;
     setState(() => busy = true);
     try {
       await gate.update(area, id, command);
@@ -237,7 +238,7 @@ class _GateViewState extends State<GateView> {
     final path = 'vehicles/${segment(row["id"])}/movements';
     try {
       final movements = await gate.rows(path);
-      if (!mounted) return;
+      if (!mounted || !context.isCurrentRoute) return;
       await showModalBottomSheet<void>(
         context: context,
         builder: (_) => SafeArea(

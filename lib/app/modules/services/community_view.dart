@@ -9,6 +9,7 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
 import 'package:uuid/uuid.dart';
+import 'package:perumahan/widgets/route_guard.dart';
 
 import '../../../widgets/archive_history.dart';
 import '../../../widgets/complaint_view.dart';
@@ -284,17 +285,17 @@ class _CommunityViewState extends State<CommunityView> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => context.popIfCurrent(false),
             child: const Text('Kembali'),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => context.popIfCurrent(true),
             child: const Text('Ya'),
           ),
         ],
       ),
     );
-    if (mounted && accepted == true) {
+    if (mounted && accepted == true && context.isCurrentRoute) {
       await change(
         () => mine
             ? service.cancelBooking(estate.id, slot['slot_id'])

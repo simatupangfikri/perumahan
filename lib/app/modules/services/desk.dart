@@ -154,7 +154,7 @@ class _DeskState extends State<_Desk> {
       token = res['invitation_token'] as String?;
       message = res['message'] as String?;
     });
-    if (!mounted || !ok) return;
+    if (!mounted || !ok || !context.isCurrentRoute) return;
     reload();
     if (token != null) {
       await showDialog<void>(
@@ -164,7 +164,7 @@ class _DeskState extends State<_Desk> {
                   content: SelectableText(token!),
                   actions: [
                     TextButton(
-                        onPressed: () => Navigator.pop(ctx),
+                        onPressed: () => ctx.popIfCurrent(),
                         child: const Text('Tutup'))
                   ]));
     } else {
@@ -177,7 +177,7 @@ class _DeskState extends State<_Desk> {
     try {
       final data =
           await api.request('GET', '$path/${segment(id)}/image') as Uint8List;
-      if (mounted) {
+      if (mounted && context.isCurrentRoute) {
         await showDialog<void>(
             context: context,
             builder: (_) =>

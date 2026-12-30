@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../../widgets/resident_filters.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
+import 'package:perumahan/widgets/route_guard.dart';
 import '../../../../widgets/entry_form.dart';
 import '../../../../widgets/complaint_view.dart';
 import '../../../../widgets/finance_view.dart';
@@ -571,7 +572,7 @@ Future<String?> _chooseReportCategory(BuildContext context) {
                 subtitle: Text(item['description'] as String),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () {
-                  Navigator.pop(context, item['title'] as String);
+                  context.popIfCurrent(item['title'] as String);
                 },
               );
             }),

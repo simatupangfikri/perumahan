@@ -1,0 +1,27 @@
+plugins {
+    id "com.android.library"
+}
+
+// Only used for flutter_pdfview 1.4.4. Preserve its Android sources, viewer
+// dependency and consumer rules without changing the shared pub cache.
+def upstream = gradle.ext.pdfViewAndroidDir
+
+android {
+    namespace = "io.endigo.plugins.pdfviewflutter"
+    compileSdk = 35
+    defaultConfig {
+        minSdk = 21
+        consumerProguardFiles(new File(upstream, "proguard-rules.pro"))
+    }
+    sourceSets {
+        main.setRoot(new File(upstream, "src/main").absolutePath)
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation("io.github.oothp:android-pdf-viewer:3.2.0-beta05")
+}

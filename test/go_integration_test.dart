@@ -513,7 +513,13 @@ void main() {
       expect(cycles.last['stars'], 4);
       expect(cycles.first['cycle'], 2);
       expect(cycles.first['deadline'] - cycles.first['opened'], 6 * 3600);
+      await expectLater(
+        web.changePassword('wrong-password', 'pass-test-456'),
+        throwsA(isA<ApiError>().having((e) => e.status, 'status', 400)),
+      );
+      expect(web.signedIn, isTrue);
       await web.changePassword(password, 'pass-test-456');
+      expect(web.signedIn, isFalse);
       await expectLater(restored.get('/me/access'), throwsA(isA<ApiError>()));
       expect(restored.signedIn, isFalse);
       final revoked = await client.get(
@@ -521,6 +527,13 @@ void main() {
         headers: {'Authorization': 'Bearer ${receiver['secret']}'},
       ).timeout(const Duration(seconds: 8));
       expect(revoked.statusCode, 401);
+      await expectLater(
+        web.login(email: email, password: password),
+        throwsA(isA<ApiError>().having((e) => e.status, 'status', 401)),
+      );
+      await web.login(email: email, password: 'pass-test-456');
+      expect(web.signedIn, isTrue);
+      expect((await web.get('/me/access'))['user']['email'], email);
     },
     skip: exe == null
         ? 'Tetapkan GO_TEST_BINARY dengan path absolut binary Go.'

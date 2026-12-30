@@ -28,6 +28,7 @@ final _rupiah = NumberFormat.currency(
 );
 
 void openAttention(BuildContext context, Estate estate, RowData row) {
+  if (!context.isCurrentRoute) return;
   final topic = row['topic'];
   if (estate.role == 'owner' &&
       topic == 'dues' &&

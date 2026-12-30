@@ -65,7 +65,7 @@ class _MissedReviewState extends State<_MissedReview> {
     final issue = keys.isNotEmpty;
     final reason = await showDialog<String>(
         context: context, builder: (_) => _GapConfirmation(p, recipients));
-    if (reason == null || !mounted) return;
+    if (reason == null || !mounted || busy || !context.isCurrentRoute) return;
     setState(() => busy = true);
     try {
       final outcome = await api.post(path, {
@@ -77,11 +77,9 @@ class _MissedReviewState extends State<_MissedReview> {
       });
       if (!mounted) return;
       final count = outcome['created'] as int;
-      Navigator.pop(
-          context,
-          issue
-              ? '${widget.month} · $count terbit · ${_rupiah.format(count * p['amount'])}'
-              : '${widget.month} ditutup tanpa tagihan baru.');
+      context.popIfCurrent(issue
+          ? '${widget.month} · $count terbit · ${_rupiah.format(count * p['amount'])}'
+          : '${widget.month} ditutup tanpa tagihan baru.');
     } catch (e) {
       refresh(e is ApiError && e.status == 409
           ? 'Data berubah. Jika periode masih tersedia, periksa daftar terbaru dan pilih ulang penerima.'
@@ -270,12 +268,12 @@ class _GapConfirmationState extends State<_GapConfirmation> {
             ]),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => context.popIfCurrent(),
               child: const Text('Kembali')),
           FilledButton(
               onPressed: reason.isEmpty || reason.runes.length > 300
                   ? null
-                  : () => Navigator.pop(context, reason),
+                  : () => context.popIfCurrent(reason),
               child:
                   Text(issuing ? 'Terbitkan sekarang' : 'Konfirmasi penutupan'))
         ]);

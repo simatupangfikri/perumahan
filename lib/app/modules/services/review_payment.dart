@@ -55,17 +55,19 @@ class _PaymentReviewState extends State<PaymentReview> {
                     '${row["name"]} · ${row["title"]}\nTransfer ${_rupiah.format(amount)}\nSisa jika disetujui ${_rupiah.format(remaining)}\n${approve ? "Persetujuan akan mencatat pemasukan dan menerbitkan kuitansi." : reason.text.trim()}'),
                 actions: [
                   TextButton(
-                      onPressed: () => Navigator.pop(ctx, false),
+                      onPressed: () => ctx.popIfCurrent(false),
                       child: const Text('Batal')),
                   FilledButton(
-                      onPressed: () => Navigator.pop(ctx, true),
+                      onPressed: () => ctx.popIfCurrent(true),
                       child: Text(approve
                           ? remaining > 0
                               ? 'Terima sebagian'
                               : 'Tandai lunas'
                           : 'Kirim penolakan')),
                 ]));
-    if (!mounted || confirmed != true) return;
+    if (!mounted || confirmed != true || !context.isCurrentRoute || busy) {
+      return;
+    }
     setState(() {
       busy = true;
       error = null;
@@ -73,11 +75,11 @@ class _PaymentReviewState extends State<PaymentReview> {
     try {
       await widget.service.reviewPayment(
           widget.estate.id, row, approve, approve ? '' : reason.text);
-      if (!mounted) return;
+      if (!mounted || !context.isCurrentRoute) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content:
               Text(approve ? 'Pembayaran disetujui.' : 'Pembayaran ditolak.')));
-      Navigator.pop(context);
+      context.popIfCurrent();
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -92,6 +94,7 @@ class _PaymentReviewState extends State<PaymentReview> {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.service.client.signedIn) return const SizedBox.shrink();
     final r = widget.row;
     final payment = r['due_confirmations'];
     final own = r['user_id'] == widget.service.client.userId;
@@ -127,7 +130,7 @@ class _PaymentReviewState extends State<PaymentReview> {
                               widget.estate.canSeeDues &&
                               widget.estate.duty != 'auditor');
                       if (changed == true && context.mounted) {
-                        Navigator.pop(context);
+                        context.popIfCurrent();
                       }
                     },
                     child: const Text('Riwayat pembayaran bertahap')),

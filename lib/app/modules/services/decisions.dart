@@ -300,7 +300,7 @@ class _DecisionHistoryState extends State<_DecisionHistory> {
     try {
       final photo = await api.request('GET', '${widget.path}/image?event=$seq')
           as Uint8List;
-      if (mounted) {
+      if (mounted && context.isCurrentRoute) {
         await showDialog<void>(
             context: context,
             builder: (_) =>

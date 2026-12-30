@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:perumahan/app/services/auth_service.dart';
+import 'route_guard.dart';
 
 class EntryField {
   const EntryField(this.label,
@@ -23,11 +24,25 @@ class EntryField {
 }
 
 Future<bool> editEntry(BuildContext context,
+        {Widget? extra,
+        String submit = 'Simpan',
+        required String title,
+        required List<EntryField> fields,
+        required Future<void> Function(List<String>) save}) =>
+    editEntryWithContext(context,
+        extra: extra,
+        submit: submit,
+        title: title,
+        fields: fields,
+        save: (_, values) => save(values));
+
+/// Use the form's own route for confirmations that follow a server preview.
+Future<bool> editEntryWithContext(BuildContext context,
     {Widget? extra,
     String submit = 'Simpan',
     required String title,
     required List<EntryField> fields,
-    required Future<void> Function(List<String>) save}) async {
+    required Future<void> Function(BuildContext, List<String>) save}) async {
   return await Navigator.of(context).push<bool>(MaterialPageRoute(
         builder: (_) => _EntryForm(
             submit: submit,
@@ -50,7 +65,7 @@ class _EntryForm extends StatefulWidget {
   final String submit;
   final String title;
   final List<EntryField> fields;
-  final Future<void> Function(List<String>) save;
+  final Future<void> Function(BuildContext, List<String>) save;
   @override
   State<_EntryForm> createState() => _EntryFormState();
 }
@@ -71,16 +86,17 @@ class _EntryFormState extends State<_EntryForm> {
 
   Future<void> save() async {
     if (busy || !key.currentState!.validate()) return;
+    if (!context.isCurrentRoute) return;
     setState(() {
       busy = true;
       error = null;
     });
     try {
-      await widget.save([
+      await widget.save(context, [
         for (final (i, f) in widget.fields.indexed)
           f.password ? controllers[i].text : controllers[i].text.trim()
       ]);
-      if (mounted) Navigator.of(context).pop(true);
+      if (mounted) context.popIfCurrent(true);
     } catch (e) {
       if (mounted) {
         setState(() {

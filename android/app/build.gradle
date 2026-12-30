@@ -1,6 +1,5 @@
 plugins {
     id "com.android.application"
-    id "kotlin-android"
     id "dev.flutter.flutter-gradle-plugin"
 }
 
@@ -15,54 +14,46 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace "com.app.perumahan"
-    compileSdk 36
-    ndkVersion flutter.ndkVersion
+    namespace = "com.app.perumahan"
+    compileSdk = 36
+    ndkVersion = flutter.ndkVersion
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
-    packagingOptions {
+    packaging {
         jniLibs {
-            useLegacyPackaging true
+            useLegacyPackaging = true
         }
     }
 
-    sourceSets {
-        main.java.srcDirs += "src/main/kotlin"
-    }
-
-    flavorDimensions "app"
+    flavorDimensions += "app"
 
     productFlavors {
 
         dev {
-            dimension "app"
-            applicationIdSuffix ".dev"
+            dimension = "app"
+            applicationIdSuffix = ".dev"
         }
 
         qa {
-            dimension "app"
-            applicationIdSuffix ".qa"
+            dimension = "app"
+            applicationIdSuffix = ".qa"
         }
 
         prod {
-            dimension "app"
+            dimension = "app"
         }
     }
 
     signingConfigs {
         release {
-            keyAlias keystoreProperties["keyAlias"]
-            keyPassword keystoreProperties["keyPassword"]
-            storeFile keystoreProperties["storeFile"] ? file(keystoreProperties["storeFile"]) : null
-            storePassword keystoreProperties["storePassword"]
+            keyAlias = keystoreProperties["keyAlias"]
+            keyPassword = keystoreProperties["keyPassword"]
+            storeFile = keystoreProperties["storeFile"] ? file(keystoreProperties["storeFile"]) : null
+            storePassword = keystoreProperties["storePassword"]
         }
     }
 
@@ -72,45 +63,48 @@ android {
         }?.find { it.startsWith('API_BASE_URL=') }?.substring('API_BASE_URL='.length())
         def origin = api ? new URI(api) : null
         manifestPlaceholders["linkHost"] = origin?.scheme == "https" ? origin.host : "local.invalid"
-        applicationId "com.app.perumahan"
+        applicationId = "com.app.perumahan"
 
-        minSdk 26
-        targetSdk 36
+        minSdk = 26
+        targetSdk = 36
 
-        versionCode flutter.versionCode
-        versionName flutter.versionName
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
     }
 
     buildTypes {
 
         debug {
-            signingConfig signingConfigs.debug
-            minifyEnabled false
-            shrinkResources false
+            signingConfig = signingConfigs.debug
+            minifyEnabled = false
+            shrinkResources = false
         }
 
         release {
-            signingConfig signingConfigs.release
-            minifyEnabled false
-            shrinkResources false
+            signingConfig = signingConfigs.release
+            minifyEnabled = false
+            shrinkResources = false
         }
     }
+}
 
-    applicationVariants.all { variant ->
-
-        variant.outputs.all { output ->
-
-            def flavor = variant.flavorName
-            def buildTypeName = variant.buildType.name
-            def versionCode = variant.versionCode
-            def versionName = variant.versionName
-
-            outputFileName =
-                    "app-${flavor}-${buildTypeName}-v${versionCode}-${versionName}.apk"
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def prefix = "app-${variant.flavorName}-${variant.buildType}"
+        variant.outputs.each { output ->
+            output.outputFileName.set(output.versionCode.zip(output.versionName) { code, name ->
+                "${prefix}-v${code}-${name}.apk".toString()
+            })
         }
     }
 }
 
 flutter {
-    source "../.."
+    source = "../.."
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
 }

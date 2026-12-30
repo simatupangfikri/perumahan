@@ -65,7 +65,7 @@ class _PatrolPageState extends State<_PatrolPage> {
           ? patrolMatrix((await api.pointCode(v['id']))['code'])
           : InteractiveViewer(
               child: Image.memory(await api.patrolPhoto(v['id'])));
-      if (!mounted) return;
+      if (!mounted || !context.isCurrentRoute) return;
       await showDialog<void>(
           context: context,
           builder: (ctx) => AlertDialog(
@@ -79,7 +79,7 @@ class _PatrolPageState extends State<_PatrolPage> {
                   ])),
                   actions: [
                     TextButton(
-                        onPressed: () => Navigator.pop(ctx),
+                        onPressed: () => ctx.popIfCurrent(),
                         child: const Text('Tutup'))
                   ]));
     } catch (e) {

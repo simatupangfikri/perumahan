@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,11 +18,13 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final posts = <RowData>[];
+    final allocated = Completer<void>();
     final client =
         GoClient(Uri.parse('http://localhost:8080/api/v1'), MemoryVault(),
             httpClient: MockClient((r) async {
       if (r.method == 'POST') {
         posts.add(jsonDecode(r.body) as RowData);
+        if (posts.length == 1) await allocated.future;
         return http.Response('{}', 200);
       }
       if (r.url.path.endsWith('reconciliations')) {
@@ -113,6 +116,12 @@ void main() {
     expect(posts, isEmpty);
     await choose(find.byType(CheckboxListTile).at(1));
     await choose(find.text('Simpan alokasi'));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Alokasi bank'), findsOneWidget);
+    allocated.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Alokasi bank'), findsNothing);
     expect(posts.single['entry_ids'], containsAll(['receipt-1', 'receipt-2']));
     expect(posts.single['action'], 'allocate');
     expect(posts.single['allow_difference'], false);

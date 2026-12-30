@@ -102,7 +102,7 @@ class _AllocationState extends State<_AllocationScreen> {
         }
       });
       if (mounted) {
-        Navigator.of(context).pop(true);
+        context.popIfCurrent(true);
       }
     } catch (e) {
       if (mounted) {
@@ -137,7 +137,7 @@ class _AllocationState extends State<_AllocationScreen> {
     final visible = options
         .where((e) => _bookLabel(e).toLowerCase().contains(query))
         .toList();
-    return Scaffold(
+    final screen = Scaffold(
         appBar: AppBar(
             title: Text(cancel
                 ? 'Pembatalan'
@@ -231,6 +231,7 @@ class _AllocationState extends State<_AllocationScreen> {
                                   ? 'Simpan alokasi'
                                   : 'Catat selisih'))
                 ]))));
+    return PopScope(canPop: !busy, child: screen);
   }
 }
 

@@ -4,6 +4,7 @@ import '../../../../widgets/account_security_view.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:perumahan/widgets/route_guard.dart';
 
 import '../../../../widgets/remote_section.dart';
 import '../../../data/community_service.dart';
@@ -625,9 +626,9 @@ class _DashboardState extends State<_Dashboard> {
                             ListTile(
                                 leading: Icon(item.icon),
                                 title: Text(item.title),
-                                onTap: () => Navigator.pop(sheet, item)),
+                                onTap: () => sheet.popIfCurrent(item)),
                         ])));
-            if (context.mounted && selected != null) {
+            if (context.mounted && selected != null && context.isCurrentRoute) {
               openCommunity(context, widget.estate, selected);
             }
           },
@@ -748,7 +749,7 @@ class _DashboardState extends State<_Dashboard> {
             ),
             onPressed: () async {
               final ok = await sendEmergency(context, widget.estate);
-              if (mounted && ok) {
+              if (mounted && ok && context.isCurrentRoute) {
                 openGate(context, widget.estate, 'emergencies');
               }
             },

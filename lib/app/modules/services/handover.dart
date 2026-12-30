@@ -61,7 +61,7 @@ class _HandoverDirectoryState extends State<_HandoverDirectory> {
     if (action == 'move') {
       final house = await Navigator.of(context).push<String>(
           MaterialPageRoute(builder: (_) => _MoveDestination(base, member)));
-      if (house == null || !mounted) {
+      if (house == null || !mounted || !context.isCurrentRoute) {
         return;
       }
       params['to'] = house;
@@ -246,7 +246,7 @@ class _MoveDestinationState extends State<_MoveDestination> {
                               ? 'Sudah terhubung'
                               : '${h["residents"]} penghuni aktif'),
                           enabled: !h['linked'],
-                          onTap: () => Navigator.of(context).pop(h['id'])),
+                          onTap: () => context.popIfCurrent(h['id'])),
                     Wrap(children: [
                       if (offset > 0)
                         TextButton(
@@ -343,7 +343,7 @@ class _HandoverPlanState extends State<_HandoverPlan> {
         'replacements': replacements
       });
       if (mounted) {
-        Navigator.of(context).pop(true);
+        context.popIfCurrent(true);
       }
     } catch (e) {
       if (mounted) {

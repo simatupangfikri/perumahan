@@ -45,7 +45,9 @@ Future<bool?> _parts(
                                                                           '$root$path/proof?part=${r["number"]}')
                                                                   as Uint8List;
                                                               if (context
-                                                                  .mounted) {
+                                                                      .mounted &&
+                                                                  context
+                                                                      .isCurrentRoute) {
                                                                 await showDialog<void>(
                                                                     context:
                                                                         context,
@@ -55,12 +57,14 @@ Future<bool?> _parts(
                                                                                 const Text('Bukti transfer'),
                                                                             content: InteractiveViewer(child: Image.memory(bytes)),
                                                                             actions: [
-                                                                              TextButton(onPressed: () => Navigator.pop(d), child: const Text('Tutup'))
+                                                                              TextButton(onPressed: () => d.popIfCurrent(), child: const Text('Tutup'))
                                                                             ]));
                                                               }
                                                             } catch (e) {
                                                               if (context
-                                                                  .mounted) {
+                                                                      .mounted &&
+                                                                  context
+                                                                      .isCurrentRoute) {
                                                                 ScaffoldMessenger.of(
                                                                         context)
                                                                     .showSnackBar(SnackBar(
@@ -117,9 +121,9 @@ Future<bool?> _parts(
                                                               if (done &&
                                                                   context
                                                                       .mounted) {
-                                                                Navigator.pop(
-                                                                    context,
-                                                                    true);
+                                                                context
+                                                                    .popIfCurrent(
+                                                                        true);
                                                               }
                                                             },
                                                             child: const Text(
